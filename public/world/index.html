@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Game Corner world</title>
+<script src="bridge.js"></script>
+<script>
+  if (window.GCW) {
+    let av = null; try { av = JSON.parse(localStorage.getItem('gc_avatar_v1')); } catch (e) {}
+    location.replace(av ? 'drive.html?from=login' : 'avatar.html?first=1');
+  }
+</script></head><body style="background:#14122A"></body></html>

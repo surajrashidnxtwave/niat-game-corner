@@ -1547,6 +1547,50 @@ document.addEventListener('click', e => { const b = e.target.closest('.mute'); i
 
 /* ---------- routing ---------- */
 let view = null, curGame = null, cleanup = null;
+/* ===== 3D world: batch DEMO only (review build, Dec 2026). public/world/ is the home screen for demo accounts;
+   its spots open the real games and lessons here, and "Back to the world" (or Home) returns to the spot. ===== */
+const inWorld = () => !!ME && ME.pilot === 'DEMO';
+const worldClassic = () => { try { return sessionStorage.getItem('gc_classic') === '1'; } catch(e){ return false; } };
+function worldUrl(){
+  let b = 'index.html'; try { b = sessionStorage.getItem('gc_world_back') || b; } catch(e){}
+  /* ?play=id: tell the world page whether it was really played (done) or just opened and left (back) */
+  const m = b.match(/[?&]play=([a-z0-9-]+)/);
+  if (m) {
+    const id = m[1]; let snap = null, played = false, score = '';
+    try { snap = JSON.parse(sessionStorage.getItem('gc_world_snap')); } catch(e){}
+    if (b.startsWith('hall')) { const st = S.g[id]; played = SESS.games.includes(id) && !!st; if (played) score = '&score=' + (st.best || 0); }
+    else if (b.startsWith('adda')) played = !!snap && addaRounds() > snap.v;   // a round was saved (the clock also runs on the intro screen)
+    else if (b.startsWith('track')) played = !!(snap && window.Drive && Drive._state && JSON.stringify(Drive._state().done[id] || null) !== snap.v);
+    b = b.replace(/([?&])play=[a-z0-9-]+/, '$1' + (played ? 'done=' + id + score : 'back=' + id));
+  }
+  return '/world/' + b;
+}
+const addaRounds = () => { try { const r = JSON.parse(localStorage.getItem('ea_rate')); return r && r.rounds || 0; } catch(e){ return 0; } };   // english.js rateRec(): rounds saved today
+function toWorld(){ const u = worldUrl(); try { sessionStorage.removeItem('gc_classic'); sessionStorage.removeItem('gc_world_back'); sessionStorage.removeItem('gc_world_open'); sessionStorage.removeItem('gc_world_snap'); } catch(e){} location.href = u; }
+function worldOpen(){
+  let o = null; try { o = JSON.parse(sessionStorage.getItem('gc_world_open')); } catch(e){}
+  if (!o) return;
+  const t0 = Date.now(), iv = setInterval(() => {
+    const ready = o.kind === 'adda' ? window.Adda && Adda.open : window.Drive && Drive.open;
+    if (ready) { clearInterval(iv);
+      /* remember where the student started, so coming back can tell "played" from "opened and left" */
+      const v = o.kind === 'adda' ? addaRounds() : JSON.stringify((Drive._state && Drive._state().done[o.id]) || null);
+      try { sessionStorage.removeItem('gc_world_open'); sessionStorage.setItem('gc_world_snap', JSON.stringify({ v })); } catch(e){}
+      setTimeout(() => { if (o.kind === 'adda') Adda.open(o.id); else Drive.open(+o.id); }, 250); }
+    else if (Date.now() - t0 > 10000) clearInterval(iv);
+  }, 150);
+}
+function worldPill(){
+  let b = $('to-world');
+  if (!b && !inWorld()) return;   /* everyone else: nothing is added */
+  if (!b) {
+    b = document.createElement('button'); b.id = 'to-world'; b.type = 'button'; b.className = 'press'; b.textContent = '🌍 Back to the world';
+    b.style.cssText = "position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:999px;padding:10px 16px;font:800 13px 'Plus Jakarta Sans',sans-serif;color:#17142B;background:#C6F432;box-shadow:0 6px 18px rgba(23,20,43,.28);cursor:pointer";
+    b.onclick = toWorld; document.body.appendChild(b);
+    const css = document.createElement('style'); css.textContent = 'body.dlesson #to-world, body.eplaying #to-world { display:none }'; document.head.appendChild(css);   /* hidden during a lesson or a game */
+  }
+  b.hidden = !inWorld() || view === 'join' || view === 'game';
+}
 function route(){
   const hs = location.hash.slice(1), prev = view;
   let next = 'home', gid = null;
@@ -1554,6 +1598,7 @@ function route(){
   else if (hs === 'profiles') next = 'muscles';
   else if (hs.startsWith('g-') && GAMES.find(g => g.id === hs.slice(2))) { next = 'game'; gid = hs.slice(2); }
   if (!ME) { next = 'join'; gid = null; }
+  if (next === 'home' && inWorld() && !worldClassic()) { toWorld(); return; }   // demo accounts: the 3D world is home
   if (next !== 'game') { CIRCUIT = false; W3('tint', '#7B61FF'); }
   if (cleanup) { cleanup(); cleanup = null; }
   { const cb = $('combo'); if (cb) cb.classList.remove('on'); }
@@ -1576,6 +1621,7 @@ function route(){
   if (view === 'muscles') { renderMuscles(); if (window.Drive) Drive.profileTab(); }
   if (view === 'drive' && window.Drive) Drive.render();
   if (view !== 'drive' && window.Drive) Drive.leave();
+  worldPill(); if (inWorld() && (view === 'english' || view === 'drive')) worldOpen();
   if (view === 'english' && window.Adda) Adda.render();
   if (view !== 'english' && window.Adda) Adda.leave();
   if (window.Adda) Adda.sync();

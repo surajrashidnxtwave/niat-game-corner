@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="bridge.js"></script><!-- demo accounts only: real login + real games -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Game Corner — Make your player</title>
+<meta name="claude:search" content="Avatar builder for the Game Corner 3D prototype: boy or girl, hair style and colour, skin tone, hoodie colour, glasses, nickname. The player turns on a neon stand.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+@view-transition { navigation: auto; }
+:root { --lime:#C6F432; --pink:#FF4D8D; --violet:#6C5CFF; --txt:#F3F1FF; --mute:#A9A3C9; --line:rgba(255,255,255,.1); --ease-out:cubic-bezier(.23,1,.32,1); }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; background:#07060F; color:var(--txt); font-family:'Plus Jakarta Sans', system-ui, sans-serif; -webkit-font-smoothing:antialiased; overflow:hidden; }
+button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
+.press { transition:transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+.press:active { transform:scale(.96); }
+.wrap { height:100dvh; display:grid; grid-template-rows:minmax(0, 1fr) auto; }
+@media (min-width:860px) { .wrap { grid-template-columns:1fr 420px; grid-template-rows:1fr; } }
+.stage { position:relative; min-height:0; }
+canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+.head { position:absolute; left:0; right:0; top:0; padding:max(16px, env(safe-area-inset-top)) 18px 0; pointer-events:none; }
+.head .k { font-size:11px; font-weight:800; letter-spacing:.12em; color:var(--lime); }
+.head h1 { margin:4px 0 0; font:800 32px/1 'Barlow Condensed'; letter-spacing:.02em; }
+.head p { margin:6px 0 0; color:var(--mute); font-size:13px; font-weight:600; }
+.spin { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); font-size:11px; color:var(--mute); font-weight:600; pointer-events:none; }
+.panel { background:rgba(17,14,33,.96); border-top:1px solid var(--line); border-radius:24px 24px 0 0; padding:16px 16px max(16px, env(safe-area-inset-bottom)); overflow-y:auto; max-height:56dvh; }
+@media (min-width:860px) { .panel { max-height:none; border-radius:0; border-top:0; border-left:1px solid var(--line); padding:28px 24px; display:flex; flex-direction:column; } }
+.row { margin-bottom:12px; }
+.row > b { display:block; font-size:11px; font-weight:800; letter-spacing:.08em; color:var(--mute); margin-bottom:8px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; border-radius:14px; background:rgba(255,255,255,.05); }
+.seg button { height:42px; border-radius:11px; font-weight:800; font-size:14px; color:var(--mute); }
+.seg button.on { background:var(--txt); color:#141225; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.chips button { height:38px; padding:0 14px; border-radius:12px; border:1.5px solid var(--line); font-weight:700; font-size:13px; color:#DCD7F5; }
+.chips button.on { border-color:var(--lime); color:var(--lime); background:rgba(198,244,50,.08); }
+.sw { display:flex; gap:10px; flex-wrap:wrap; }
+.sw button { width:36px; height:36px; border-radius:50%; outline:2px solid transparent; outline-offset:3px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.15); }
+.sw button.on { outline-color:var(--lime); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+input { width:100%; height:46px; border-radius:12px; border:1.5px solid var(--line); background:rgba(255,255,255,.05); color:var(--txt); font:700 15px 'Plus Jakarta Sans'; padding:0 14px; outline:none; transition:border-color 150ms ease; }
+input:focus { border-color:var(--lime); }
+.toggle { display:flex; align-items:center; justify-content:space-between; height:46px; padding:0 6px 0 14px; border-radius:12px; border:1.5px solid var(--line); font-weight:700; font-size:14px; width:100%; }
+.toggle i { width:44px; height:26px; border-radius:13px; background:rgba(255,255,255,.12); position:relative; transition:background-color 180ms ease; }
+.toggle i::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform 200ms var(--ease-out); }
+.toggle.on i { background:var(--lime); } .toggle.on i::after { transform:translateX(18px); }
+.actions { display:flex; gap:8px; position:sticky; bottom:calc(-1 * max(16px, env(safe-area-inset-bottom))); margin:6px -16px calc(-1 * max(16px, env(safe-area-inset-bottom))); padding:10px 16px max(16px, env(safe-area-inset-bottom)); background:linear-gradient(rgba(17,14,33,0), rgba(17,14,33,.98) 28%); }
+@media (min-width:860px) { .actions { margin:auto 0 0; padding:10px 0 0; position:static; background:none; } }
+.dice { width:56px; height:56px; border-radius:16px; border:1.5px solid var(--line); font-size:22px; flex:none; }
+.go { flex:1; height:56px; border-radius:16px; background:var(--lime); color:#141A02; font-weight:800; font-size:17px; box-shadow:0 10px 30px rgba(198,244,50,.22), inset 0 -3px 0 rgba(0,0,0,.14); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c"></canvas>
+    <div class="head"><div class="k" id="kicker">STEP 1 · NEW HERE</div><h1 id="title">Make your player</h1><p id="sub">This is you in Game Corner. You can change it any time.</p></div>
+    <div class="spin">Drag to turn</div>
+  </div>
+  <div class="panel">
+    <div class="row"><b>BODY</b><div class="seg" id="body"></div></div>
+    <div class="row"><b>HAIR</b><div class="chips" id="hair"></div></div>
+    <div class="two">
+      <div class="row"><b>HAIR COLOUR</b><div class="sw" id="hairCol"></div></div>
+      <div class="row"><b>SKIN</b><div class="sw" id="skin"></div></div>
+    </div>
+    <div class="row"><b>HOODIE</b><div class="sw" id="hoodie"></div></div>
+    <div class="two">
+      <div class="row"><b>NICKNAME</b><input id="name" maxlength="14" placeholder="Optional"></div>
+      <div class="row"><b>GLASSES</b><button class="toggle press" id="glasses"><span>Wear them</span><i></i></button></div>
+    </div>
+    <div class="actions"><button class="dice press" id="dice" aria-label="Random look">🎲</button><button class="go press" id="go">Looks good →</button></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { buildAvatar, loadAvatar, saveAvatar, DEFAULT, BODIES, HAIRS, SKINS, HAIR_COLS, HOODIES } from './avatar.js';
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search), first = Q.has('first'), next = Q.get('next') || 'drive.html?from=login';
+if (!first) { $('kicker').textContent = 'YOUR PLAYER'; $('title').textContent = 'Change your look'; $('sub').textContent = 'Everyone in Game Corner sees this player.'; $('go').textContent = 'Save →'; }
+let A = loadAvatar() || { ...DEFAULT };
+$('name').value = A.name || '';
+
+/* ---------- scene: player on a neon stand ---------- */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, .1, 50);
+scene.add(new THREE.HemisphereLight('#C9C2FF', '#2A1A45', 1.6));
+const key = new THREE.DirectionalLight('#FFF1F6', 2.2); key.position.set(2.5, 4, 4); scene.add(key);
+const rim1 = new THREE.PointLight('#FF4D8D', 6, 6); rim1.position.set(-1.6, 1.8, -1.2); scene.add(rim1);
+const rim2 = new THREE.PointLight('#3FD0FF', 6, 6); rim2.position.set(1.6, 1.6, -1.2); scene.add(rim2);
+const stand = new THREE.Mesh(new THREE.CylinderGeometry(.85, .95, .16, 48), new THREE.MeshStandardMaterial({ color: '#17132E', roughness: .35, metalness: .3 })); stand.position.y = -.08; scene.add(stand);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.9, .02, 8, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 2.2, .45) })); ring.rotation.x = Math.PI / 2; ring.position.y = .0; scene.add(ring);
+const glowC = document.createElement('canvas'); glowC.width = glowC.height = 128; { const x = glowC.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(198,244,50,.45)'); g.addColorStop(1, 'rgba(198,244,50,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowC), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); floorGlow.position.y = .005; scene.add(floorGlow);
+let P = null, spin = .5, vel = 0, pop = 1;
+function rebuild(animate = true) { if (P) scene.remove(P.g); P = buildAvatar(A, { blob: false }); P.g.rotation.y = spin; scene.add(P.g); if (animate) pop = .94; save(); }
+function save() { A.name = $('name').value.trim(); saveAvatar(A); }
+function resize() { const r = canvas.parentElement.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+  // fit the whole player (about 2.1 tall, 1.4 wide) and leave room for the header at the top
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), dist = Math.max(3.3 / 2 / t, 1.5 / 2 / (t * camera.aspect));
+  camera.position.set(0, 1.35, dist); camera.lookAt(0, 1.4, 0); }
+addEventListener('resize', resize); resize();
+let drag = null; canvas.addEventListener('pointerdown', e => { drag = e.clientX; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (drag === null) return; vel = (e.clientX - drag) * .012; spin += vel; drag = e.clientX; });
+canvas.addEventListener('pointerup', () => drag = null);
+const clock = new THREE.Clock();
+(function loop() {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  if (drag === null) { vel *= .94; spin += vel + dt * .35; }
+  pop += (1 - pop) * Math.min(1, dt * 14);
+  if (P) { P.g.rotation.y = spin; P.g.scale.setScalar(pop); P.arms[0].rotation.z = -.05 - Math.sin(t * 1.6) * .03; P.arms[1].rotation.z = .05 + Math.sin(t * 1.6) * .03; P.torso.position.y = 1.08 + Math.sin(t * 2) * .006; P.head.rotation.z = Math.sin(t * .9) * .03; }
+  renderer.render(scene, camera); requestAnimationFrame(loop);
+})();
+
+/* ---------- controls ---------- */
+function ui() {
+  $('body').innerHTML = BODIES.map(b => `<button class="press ${A.body === b.id ? 'on' : ''}" data-b="${b.id}">${b.name}</button>`).join('');
+  $('hair').innerHTML = HAIRS[A.body].map(h => `<button class="press ${A.hair === h.id ? 'on' : ''}" data-h="${h.id}">${h.name}</button>`).join('');
+  const sw = (id, list, key) => $(id).innerHTML = list.map((c, i) => `<button class="press ${A[key] === i ? 'on' : ''}" data-k="${key}" data-i="${i}" style="background:${c}" aria-label="${key} ${i + 1}"></button>`).join('');
+  sw('hairCol', HAIR_COLS, 'hairCol'); sw('skin', SKINS, 'skin'); sw('hoodie', HOODIES, 'hoodie');
+  $('glasses').classList.toggle('on', !!A.glasses);
+  document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (A.body === b.dataset.b) return; A.body = b.dataset.b; A.hair = HAIRS[A.body][0].id; ui(); rebuild(); });
+  document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { A.hair = b.dataset.h; ui(); rebuild(); });
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { A[b.dataset.k] = +b.dataset.i; ui(); rebuild(); });
+}
+$('glasses').onclick = () => { A.glasses = !A.glasses; ui(); rebuild(); };
+$('name').oninput = save;
+$('dice').onclick = () => { const r = n => Math.floor(Math.random() * n); A.body = BODIES[r(2)].id; A.hair = HAIRS[A.body][r(3)].id; A.skin = r(SKINS.length); A.hairCol = r(HAIR_COLS.length); A.hoodie = r(HOODIES.length); A.glasses = Math.random() < .3; vel = .25; ui(); rebuild(); };
+$('go').onclick = () => { save(); location.href = next; };
+ui(); rebuild(false);
+</script>
+</body>
+</html>
