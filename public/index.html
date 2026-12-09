@@ -15,9 +15,16 @@
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('gc_theme')==='dark'?'dark':'light'}catch(e){}</script>
+<style>html.gcw-cover::after{content:'';position:fixed;inset:0;z-index:2147483000;background:#14122A radial-gradient(circle at 50% 46%,#2B2558 0,#14122A 60%)}</style>
+<script>/* 3D world (batch DEMO only, see CLAUDE.md): Home is /world/. Go there before the normal page shows anything, and keep the
+   normal page covered while a world spot opens a real game or lesson (index.html route()/worldOpen() take the cover off). */
+try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(!a||a.pilot!=='DEMO'||sessionStorage.getItem('gc_classic')==='1')return;
+var h=location.hash.slice(1),back=sessionStorage.getItem('gc_world_back');sessionStorage.setItem('gc_in','1');
+if((h===''||h==='home'||h==='login')&&!back){window.__gcw=1;location.replace('/world/');return}
+if(/^g-/.test(h)||sessionStorage.getItem('gc_world_open')||h===''||h==='home'){document.documentElement.classList.add('gcw-cover');setTimeout(function(){document.documentElement.classList.remove('gcw-cover')},9000)}})()}catch(e){}</script>
 <script>/* every visit starts on the welcome page. Its buttons come back with a #hash (#login / #home); after that, refreshes in this tab stay in the app.
    The home-screen app (?src=home-screen) and links to a screen (#drive etc.) skip it. */
-try{if(location.hash||/src=home-screen/.test(location.search)||sessionStorage.getItem('gc_in'))sessionStorage.setItem('gc_in','1');else location.replace('/welcome.html')}catch(e){}</script>
+try{if(window.__gcw);else if(location.hash||/src=home-screen/.test(location.search)||sessionStorage.getItem('gc_in'))sessionStorage.setItem('gc_in','1');else location.replace('/welcome.html')}catch(e){}</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Game Corner">
@@ -1566,7 +1573,8 @@ function worldUrl(){
   return '/world/' + b;
 }
 const addaRounds = () => { try { const r = JSON.parse(localStorage.getItem('ea_rate')); return r && r.rounds || 0; } catch(e){ return 0; } };   // english.js rateRec(): rounds saved today
-function toWorld(){ const u = worldUrl(); try { sessionStorage.removeItem('gc_classic'); sessionStorage.removeItem('gc_world_back'); sessionStorage.removeItem('gc_world_open'); sessionStorage.removeItem('gc_world_snap'); } catch(e){} location.href = u; }
+const worldCover = on => document.documentElement.classList.toggle('gcw-cover', !!on);
+function toWorld(){ worldCover(true); const u = worldUrl(); try { sessionStorage.removeItem('gc_classic'); sessionStorage.removeItem('gc_world_back'); sessionStorage.removeItem('gc_world_open'); sessionStorage.removeItem('gc_world_snap'); } catch(e){} location.href = u; }
 function worldOpen(){
   let o = null; try { o = JSON.parse(sessionStorage.getItem('gc_world_open')); } catch(e){}
   if (!o) return;
@@ -1576,7 +1584,17 @@ function worldOpen(){
       /* remember where the student started, so coming back can tell "played" from "opened and left" */
       const v = o.kind === 'adda' ? addaRounds() : JSON.stringify((Drive._state && Drive._state().done[o.id]) || null);
       try { sessionStorage.removeItem('gc_world_open'); sessionStorage.setItem('gc_world_snap', JSON.stringify({ v })); } catch(e){}
-      setTimeout(() => { if (o.kind === 'adda') Adda.open(o.id); else Drive.open(+o.id); }, 250); }
+      setTimeout(() => { if (o.kind === 'adda') Adda.open(o.id); else Drive.open(+o.id); }, 250);
+      const cls = o.kind === 'adda' ? 'eplaying' : 'dlesson', b = document.body; let seen = false, off = 0, t1 = Date.now();
+      const w = setInterval(() => {
+        const on = b.classList.contains(cls);
+        if (on && !seen) { seen = true; worldCover(false); }
+        if (!seen && Date.now() - t1 > 6000) { clearInterval(w); worldCover(false); return; }   // didn't open: show the page as it is
+        /* closed: cover the normal page at once, unless a rating sheet is up (it must be answered first) */
+        if (seen && !on) { if (modalOpen()) { worldCover(false); off = 0; } else { worldCover(true); off++; } } else off = 0;
+        if (off >= 4) { clearInterval(w); toWorld(); }
+      }, 100);
+    }
     else if (Date.now() - t0 > 10000) clearInterval(iv);
   }, 150);
 }
@@ -1584,12 +1602,13 @@ function worldPill(){
   let b = $('to-world');
   if (!b && !inWorld()) return;   /* everyone else: nothing is added */
   if (!b) {
-    b = document.createElement('button'); b.id = 'to-world'; b.type = 'button'; b.className = 'press'; b.textContent = '🌍 Back to the world';
-    b.style.cssText = "position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:999px;padding:10px 16px;font:800 13px 'Plus Jakarta Sans',sans-serif;color:#17142B;background:#C6F432;box-shadow:0 6px 18px rgba(23,20,43,.28);cursor:pointer";
+    b = document.createElement('button'); b.id = 'to-world'; b.type = 'button'; b.className = 'press';
+    b.innerHTML = '<span style="font-size:26px;line-height:1">🌍</span><span style="text-align:left;line-height:1.15">Go to the 3D world<small style="display:block;font-size:11px;font-weight:700;opacity:.75">Your village, games and races</small></span>';
+    b.style.cssText = "position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;border:0;border-radius:18px;padding:11px 18px 11px 13px;font:800 15px 'Plus Jakarta Sans',sans-serif;color:#17142B;background:#C6F432;box-shadow:0 7px 0 #8DB01F,0 12px 26px rgba(23,20,43,.3);cursor:pointer";
     b.onclick = toWorld; document.body.appendChild(b);
-    const css = document.createElement('style'); css.textContent = 'body.dlesson #to-world, body.eplaying #to-world { display:none }'; document.head.appendChild(css);   /* hidden during a lesson or a game */
+    const css = document.createElement('style'); css.textContent = 'body.dlesson #to-world, body.eplaying #to-world { display:none !important }'; document.head.appendChild(css);   /* hidden during a lesson or a game */
   }
-  b.hidden = !inWorld() || view === 'join' || view === 'game';
+  b.style.display = !inWorld() || view === 'join' || view === 'game' ? 'none' : 'flex';
 }
 function route(){
   const hs = location.hash.slice(1), prev = view;
@@ -1622,6 +1641,7 @@ function route(){
   if (view === 'drive' && window.Drive) Drive.render();
   if (view !== 'drive' && window.Drive) Drive.leave();
   worldPill(); if (inWorld() && (view === 'english' || view === 'drive')) worldOpen();
+  if (!(view === 'english' || view === 'drive') || !sessionStorage.getItem('gc_world_open')) worldCover(false);   /* a world spot's game is up (worldOpen uncovers Adda/Drive itself) */
   if (view === 'english' && window.Adda) Adda.render();
   if (view !== 'english' && window.Adda) Adda.leave();
   if (window.Adda) Adda.sync();

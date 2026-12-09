@@ -191,6 +191,18 @@ body.cine .skip { opacity:1; pointer-events:auto; }
 #perf.on { display:block; }
 #err { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:30px; background:#fff; z-index:20; font-weight:700; }
 
+.gonav { position:fixed; left:12px; top:calc(180px + var(--safe-t)); display:flex; flex-direction:column; gap:8px; z-index:6; }
+.gonav button { display:flex; align-items:center; gap:9px; min-width:156px; padding:9px 14px 9px 10px; border:0; border-radius:14px; cursor:pointer; text-align:left;
+  background:rgba(255,255,255,.95); color:var(--ink); box-shadow:0 5px 14px rgba(23,20,43,.18); font:800 14px 'Plus Jakarta Sans',sans-serif; transition:transform 140ms cubic-bezier(.23,1,.32,1); }
+.gonav button:active { transform:scale(.97); }
+.gonav em { font-style:normal; font-size:20px; width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:var(--bgc,#EFEDFB); flex:none; }
+.gonav small { display:block; font-size:10.5px; font-weight:700; color:#6B6790; margin-top:1px; }
+.gonav .classic { background:var(--ink); color:#fff; } .gonav .classic small { color:#B9B3E8; } .gonav .classic em { background:rgba(255,255,255,.14); }
+@media (hover:hover) and (pointer:fine) { .gonav button:hover { transform:translateY(-1px); } }
+body.driving .gonav { opacity:.0; pointer-events:none; }
+@media (max-width:520px) {
+  .gonav { top:calc(158px + var(--safe-t)); gap:6px; } .gonav button { min-width:0; padding:7px 10px 7px 7px; font-size:12.5px; gap:7px; } .gonav em { width:26px; height:26px; font-size:16px; } .gonav small { display:none; }
+}
 @media (max-width:520px) {
   .brand { padding:5px 10px 6px; white-space:nowrap; } .brand b { font-size:18px; } .brand span { font-size:8.5px; letter-spacing:.8px; }
   .chip { padding:4px 8px 4px 6px; font-size:12px; } .chip small { display:none; }
@@ -240,14 +252,18 @@ body.cine .skip { opacity:1; pointer-events:auto; }
 </div>
 <div class="mini hud press" id="mini" title="Open map"><canvas id="minic"></canvas></div>
 
+<nav class="gonav hud" aria-label="More places">
+  <button class="press" id="n-board" style="--bgc:#FFF1C7"><em>🏆</em><span>Leaderboard<small>Your batch's top players</small></span></button>
+  <button class="press" id="n-prof" style="--bgc:#E6F7F1"><em>📊</em><span>My profile<small>Your skills and progress</small></span></button>
+  <button class="press classic" id="n-classic"><em>📱</em><span>Classic app<small>The old 2D screens</small></span></button>
+</nav>
 <div class="tools hud">
   <button class="press" id="t-map" title="Map (M)">🗺</button>
   <button class="press" id="t-night" title="Day / night (N)">🌙</button>
   <button class="press" id="t-snd" title="Sound">🔊</button>
   <button class="press" id="t-perf" title="Speed meter">📈</button>
   <button class="press" id="t-reset" title="Start again">⟲</button>
-  <button class="press" id="t-me" title="Change your look">👤</button>
-  <button class="press" id="t-out" title="Open the normal app" style="font:800 12px 'Plus Jakarta Sans',sans-serif">2D</button>
+  <button class="press" id="t-me" title="Change your look">👕</button>
 </div>
 <button class="gobtn hud" id="go"><span class="sp">✦</span>Go to a corner</button>
 <div id="veil"></div>
@@ -1660,7 +1676,10 @@ if (returning) {
 }
 // flow: login -> here. ?at=gym = coming back out of a building: skip the intro, stand at its door
 $('t-me').onclick = () => { location.href = 'avatar.html?next=drive.html'; };
-$('t-out').onclick = () => GCW.classic();
+const backHere = () => 'drive.html?at=' + (store.get(LAST_KEY) || 'gym');
+$('n-board').onclick = () => GCW.go('leaderboard', backHere());
+$('n-prof').onclick = () => GCW.go('profiles', backHere());
+$('n-classic').onclick = () => GCW.classic(backHere());
 {
   const Q = new URLSearchParams(location.search), at = Q.get('at');
   let av = null; try { av = JSON.parse(localStorage.getItem('gc_avatar_v1')); } catch {}

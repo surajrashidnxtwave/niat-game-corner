@@ -18,7 +18,9 @@
       } catch (e) {}
       location.href = kind === 'bg' ? '/#g-' + id : kind === 'adda' ? '/#english' : '/#drive';
     },
-    // the normal (2D) app, until the next login or "Back to the world"
-    classic() { try { sessionStorage.setItem('gc_classic', '1'); sessionStorage.setItem('gc_world_back', page() + location.search); } catch (e) {} location.href = '/#home'; },
+    // a page of the normal app (leaderboard, profiles); "Back to the world" returns to `back`
+    go(hash, back) { try { sessionStorage.removeItem('gc_classic'); sessionStorage.setItem('gc_world_back', back || page()); } catch (e) {} location.href = '/#' + hash; },
+    // the normal (2D) app, until the next login or "Go to the 3D world"
+    classic(back) { try { sessionStorage.setItem('gc_classic', '1'); sessionStorage.setItem('gc_world_back', back || page() + location.search); } catch (e) {} location.href = '/#home'; },
   };
 })();
