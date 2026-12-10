@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bridge.js"></script><!-- demo accounts only: real login + real games -->
+<script src="bridge.js"></script><!-- demo accounts only: real login + real games inside the cabinets -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Game Corner — Brain Gym hall</title>
-<meta name="claude:search" content="3D prototype of the Brain Gym arcade hall for a student game app. Close over-the-shoulder or first-person view, neon arcade with glowing cabinets, one per game, grouped by skill. Today's games glow; a Finish today's target button plays them back to back without walking.">
+<meta name="claude:search" content="3D prototype of the Brain Gym arcade hall for a student game app. Close over-the-shoulder or first-person view, neon arcade with glowing cabinets, one per game, grouped by skill. Today's games glow. Step 1 of 3D games: playing a game dives the camera into the cabinet screen, the game opens in the cabinet while the hall keeps living and reacts to every answer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -24,7 +24,7 @@
 }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { margin:0; height:100%; overflow:hidden; background:#07060F; font-family:'Plus Jakarta Sans', system-ui, sans-serif; color:var(--txt); -webkit-font-smoothing:antialiased; }
-canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+canvas#c { outline:none; position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
 button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
 .press { transition:transform 160ms var(--ease-out), background-color 160ms ease, opacity 200ms ease; }
 .press:active { transform:scale(.97); }
@@ -134,12 +134,48 @@ button { font:inherit; color:inherit; cursor:pointer; border:0; background:none;
 #load b { font:800 28px 'Barlow Condensed'; letter-spacing:.2em; color:var(--pink); text-shadow:0 0 24px var(--pink); animation:flick 1.6s steps(1) infinite; }
 @keyframes flick { 0%, 100% { opacity:1; } 8% { opacity:.3; } 10% { opacity:1; } 54% { opacity:.6; } 56% { opacity:1; } }
 .conf { position:fixed; width:8px; height:13px; z-index:40; pointer-events:none; border-radius:2px; }
+/* ===== dive: the game plays inside the cabinet, the hall keeps living around it ===== */
+#dive { position:fixed; inset:0; z-index:15; pointer-events:none; --sk:#C6F432; --strip:clamp(130px, 25vh, 240px); }
+.dv-rect { position:absolute; left:8px; right:8px; top:var(--strip); bottom:max(8px, env(safe-area-inset-bottom)); border-radius:26px; }
+@media (min-aspect-ratio:1/1) { .dv-rect { left:auto; right:max(24px, 4vw); top:20px; bottom:20px; width:min(480px, 44vw); } }
+@media (max-aspect-ratio:1/1) and (max-height:640px) { #dive { --strip:92px; } }
+.dv-panel { overflow:hidden; background:#0B0918; pointer-events:auto; border:2px solid var(--sk); visibility:hidden;
+  box-shadow:0 0 0 4px rgba(8,6,18,.92), 0 0 34px color-mix(in srgb, var(--sk) 55%, transparent), 0 24px 70px rgba(0,0,0,.65); }
+#dive.open .dv-panel { visibility:visible; }
+.dv-panel iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#0B0918; display:block; }
+.dv-panel.ok { animation:dvok 380ms var(--ease-out); }
+@keyframes dvok { 30% { border-color:#fff; box-shadow:0 0 0 4px rgba(8,6,18,.92), 0 0 80px var(--sk), 0 24px 70px rgba(0,0,0,.65); } }
+.dv-panel.no { animation:dvno 380ms ease; }
+@keyframes dvno { 20%, 60% { border-color:#FF3355; box-shadow:0 0 0 4px rgba(8,6,18,.92), 0 0 70px #FF3355, 0 24px 70px rgba(0,0,0,.65); translate:-5px 0; } 40%, 80% { translate:5px 0; } }
+@property --fa { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+.dv-fever { position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit; padding:4px; opacity:0; transition:opacity 300ms ease;
+  background:conic-gradient(from var(--fa), #C6F432, #3FD0FF, #A66BFF, #FF4D8D, #FFB020, #C6F432);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; animation:spin 1.4s linear infinite; }
+#dive.fever .dv-fever { opacity:1; }
+#dive.fever .dv-panel { border-color:transparent; }
+@keyframes spin { to { --fa:1turn; } }
+.dv-hud { position:absolute; left:12px; top:max(10px, env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; opacity:0; transition:opacity 250ms ease; }
+#dive.open .dv-hud { opacity:1; }
+@media (min-aspect-ratio:1/1) { .dv-hud { left:24px; top:20px; } }
+.dv-tag { height:30px; padding:0 11px; border-radius:15px; background:rgba(13,11,26,.78); border:1px solid var(--line); backdrop-filter:blur(10px); display:inline-flex; align-items:center; gap:7px; font-size:11.5px; font-weight:800; letter-spacing:.04em; }
+.dv-tag .rec { width:7px; height:7px; border-radius:50%; background:#FF3355; box-shadow:0 0 8px #FF3355; animation:recb 1.2s steps(1) infinite; }
+@keyframes recb { 50% { opacity:.25; } }
+.dv-segs { display:flex; gap:4px; width:84px; }
+.dv-segs:empty { display:none; }
+.dv-segs i { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.18); }
+.dv-segs i.on { background:var(--lime); } .dv-segs i.now { background:var(--sk); box-shadow:0 0 6px var(--sk); }
+.dv-view { pointer-events:auto; color:var(--txt); cursor:pointer; }
+#dive.pov .dv-panel { border-radius:14px; border-width:2px; box-shadow:0 0 0 3px rgba(8,6,18,.9), 0 0 26px color-mix(in srgb, var(--sk) 50%, transparent); }
+#dive.pov .dv-tag .rec { display:none; }
+@media (min-aspect-ratio:1/1) { #dive.pov .dv-hud { flex-direction:column; align-items:flex-start; } }
+#dv-flash { position:absolute; inset:0; background:var(--sk); opacity:0; mix-blend-mode:screen; }
+@media (prefers-reduced-motion:reduce) { .dv-panel.ok, .dv-panel.no { animation:none; } .dv-fever::before, .dv-tag .rec { animation:none; } }
 @media (max-width:520px) { .pill .w { display:none; } .pill { padding:0 12px; } .brand b { font-size:19px; } }
 @media (prefers-reduced-motion:reduce) { .card, .sheet.open .card, .dock, .lbl .b, #toast { transition-property:opacity; } .done-list div { animation:none; opacity:1; transform:none; } #load b { animation:none; } }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" tabindex="-1"></canvas>
 <div id="load"><b>BRAIN GYM</b></div>
 
 <div class="top">
@@ -148,6 +184,7 @@ button { font:inherit; color:inherit; cursor:pointer; border:0; background:none;
   <button class="pill icon press" id="b-help" aria-label="How to move">?</button>
   <button class="pill icon press" id="b-view" aria-label="Switch first person view" title="First person">👁</button>
   <button class="pill icon press" id="b-look" aria-label="Change your look">👕</button>
+  <button class="pill icon press" id="b-sound" aria-label="Sound on or off">🔊</button>
   <button class="pill icon press" id="b-meter" aria-label="Speed meter">📈</button>
 </div>
 
@@ -164,6 +201,11 @@ button { font:inherit; color:inherit; cursor:pointer; border:0; background:none;
 <div id="meter"></div>
 <div id="toast"></div>
 <div class="sheet" id="sheet"><div class="card"><button class="x press" id="sheet-x" aria-label="Close">✕</button><div id="sheet-body"></div></div></div>
+<div id="dive">
+  <div class="dv-rect dv-panel" id="dv-panel"><iframe id="dv-frame" title="Game" allow="autoplay; vibrate; microphone"></iframe><div class="dv-fever"></div></div>
+  <div class="dv-hud"><span class="dv-tag"><span class="rec"></span><span id="dv-k">HALL CAM</span></span><span class="dv-segs" id="dv-segs"></span><button class="dv-tag dv-view press" id="dv-view">📷 Hall cam</button></div>
+  <div id="dv-flash"></div>
+</div>
 <div id="run" aria-modal="true" role="dialog">
   <div class="segs" id="segs"></div>
   <div class="runhead"><span id="run-k">Today's target</span><button class="press" id="run-x" aria-label="Back to the hall">✕</button></div>
@@ -247,10 +289,11 @@ composer.addPass(new OutputPass());
 let useBloom = true;
 const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .14;
 
-scene.add(new THREE.HemisphereLight('#8D7CFF', '#1A1030', .9));
+const hemi = new THREE.HemisphereLight('#8D7CFF', '#1A1030', .9); scene.add(hemi);
+const roomL = [];
 const keyL = new THREE.DirectionalLight('#FFE2F0', .7); keyL.position.set(4, 10, 6); scene.add(keyL);
 for (const [x, z, c, i] of [[-4.6, 6, '#FF4D8D', 8], [-4.6, -6, '#FFB020', 6], [4.6, 6, '#3FD0FF', 8], [4.6, -6, '#6C7CFF', 8], [0, -12, '#C6F432', 5]]) {
-  const l = new THREE.PointLight(c, i, 12, 1.6); l.position.set(x, 3.6, z); scene.add(l);
+  const l = new THREE.PointLight(c, i, 12, 1.6); l.position.set(x, 3.6, z); scene.add(l); roomL.push({ l, c: new THREE.Color(c), i });
 }
 
 /* ================= helpers ================= */
@@ -323,7 +366,7 @@ glow(bx(2.95, .06, .06), '#C6F432', 0, 3.12, D - .06, 0, 0, 0, null, 2.4); glow(
 function signMesh(text, w, h, color, size = .7, x = 0, y = 0, z = 0, ry = 0, sub) {
   const t = tex(Math.round(w * 200), Math.round(h * 200), (c, cw, ch) => { neonText(c, text, cw / 2, sub ? ch * .4 : ch / 2, ch * size, color, cw * .92); if (sub) { c.font = `600 ${ch * .17}px "Plus Jakarta Sans"`; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText(sub, cw / 2, ch * .82); } });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, color: new THREE.Color(1.12, 1.12, 1.12) }));
-  m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
+  m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 3; scene.add(m); return m;      // text after see-through glow, so it is never painted over
 }
 signMesh('VILLAGE', 2.2, .5, '#C6F432', .72, 0, 3.55, D - .06, Math.PI);
 
@@ -357,13 +400,13 @@ function drawCab(c) {
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = '92px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; x.globalAlpha = c.locked ? .35 : 1; x.fillText(c.locked ? '🔒' : g.ic, sx + S2 / 2, sy + 98); x.globalAlpha = 1;
   if (c.locked) neonText(x, 'UNLOCKS SOON', sx + S2 / 2, sy + 196, 30, '#8F89B8', S2 - 30);
-  else { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(sx + 40, sy + 186, S2 - 80, 34); x.font = '700 20px "Plus Jakarta Sans"'; x.fillStyle = '#fff'; x.fillText('PRESS START', sx + S2 / 2, sy + 204); }
+  else { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(sx + 40, sy + 186, S2 - 80, 34); x.font = '700 20px "Plus Jakarta Sans"'; x.fillStyle = '#fff'; x.fillText(c.live ? 'PLAYING NOW' : 'PRESS START', sx + S2 / 2, sy + 204); }
   x.restore();
   x = marCv.getContext('2d'); const mx = (c.i % MA.cols) * MA.w, my = Math.floor(c.i / MA.cols) * MA.h;
   x.save(); x.beginPath(); x.rect(mx, my, MA.w, MA.h); x.clip();
   const mg = x.createLinearGradient(mx, my, mx, my + MA.h); mg.addColorStop(0, '#120E26'); mg.addColorStop(1, '#05040C'); x.fillStyle = mg; x.fillRect(mx, my, MA.w, MA.h);
   x.fillStyle = sc; x.globalAlpha = c.locked ? .2 : .55; x.fillRect(mx, my + MA.h - 8, MA.w, 8); x.fillRect(mx, my, MA.w, 5); x.globalAlpha = 1;
-  neonText(x, g.name.toUpperCase(), mx + MA.w / 2, my + MA.h / 2 + 2, 74, c.locked ? '#6F6A90' : sc, MA.w - 40);
+  if (c.live !== 'pov') neonText(x, g.name.toUpperCase(), mx + MA.w / 2, my + MA.h / 2 + 2, 74, c.locked ? '#6F6A90' : sc, MA.w - 40);   // your own view: no name (the HUD has it)
   x.restore();
 }
 function uvInto(geo, u0, v0, uw, vh) { const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) * uw, v0 + uv.getY(k) * vh); return geo; }
@@ -402,7 +445,7 @@ scanT.wrapS = scanT.wrapT = THREE.RepeatWrapping; scanT.repeat.set(1, 6);
 scene.add(new THREE.Mesh(mergeGeometries(SCAN), new THREE.MeshBasicMaterial({ map: scanT, transparent: true, opacity: .14, blending: THREE.AdditiveBlending, depthWrite: false })));
 for (const s of Object.keys(SKILLS)) {
   const mine = cabs.filter(c => c.g.skill === s), z0 = Math.max(...mine.map(c => c.z)), z1 = Math.min(...mine.map(c => c.z)), side = mine[0].side;
-  signMesh(SKILLS[s].name.toUpperCase(), Math.max(2.2, Math.min(4.2, z0 - z1 + 1.4)), .7, SKILLS[s].c, .72, side * (W - .04), 3.55, (z0 + z1) / 2, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+  signMesh(SKILLS[s].name.toUpperCase(), Math.max(2.2, Math.min(4.2, z0 - z1 + 1.4)), .7, SKILLS[s].c, .72, side * (W - .04), 3.68, (z0 + z1) / 2, side < 0 ? Math.PI / 2 : -Math.PI / 2);
 }
 
 /* ================= decor ================= */
@@ -417,7 +460,7 @@ const kioskCv = document.createElement('canvas'); kioskCv.width = 512; kioskCv.h
 const kioskT = new THREE.CanvasTexture(kioskCv); kioskT.colorSpace = THREE.SRGBColorSpace;
 const kiosk = new THREE.Group(); kiosk.position.set(0, 2.15, 2.2); scene.add(kiosk);
 const kioskBack = new THREE.Mesh(new RoundedBoxGeometry(1.7, 1.1, .08, 2, .03), new THREE.MeshStandardMaterial({ color: '#0C0A18', roughness: .4 })); kiosk.add(kioskBack);
-for (const ry of [0, Math.PI]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ map: kioskT, transparent: true, color: new THREE.Color(1.5, 1.5, 1.5) })); p.rotation.y = ry; p.position.z = ry ? -.045 : .045; kiosk.add(p); }
+for (const ry of [0, Math.PI]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ map: kioskT, transparent: true, color: new THREE.Color(1.5, 1.5, 1.5) })); p.rotation.y = ry; p.position.z = ry ? -.045 : .045; p.renderOrder = 3; kiosk.add(p); }
 OBST.push({ x: 0, z: 2.2, r: .95 });
 function drawKiosk() {
   const x = kioskCv.getContext('2d'), w = 512, h = 320; x.clearRect(0, 0, w, h);
@@ -464,7 +507,7 @@ function buildMarks() {
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.17), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.8, .6) })); gem.position.set(px, 3.05, c.z); fx.add(gem);
       marks.push({ ring, gem });
     } else {
-      const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: tickT, depthWrite: false })); t.scale.set(.5, .5, 1); t.position.set(px, 3.0, c.z); fx.add(t); marks.push({ gem: t });
+      const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: tickT, depthWrite: false })); t.scale.set(.5, .5, 1); t.position.set(px, 2.9, c.z); fx.add(t); marks.push({ gem: t });
     }
   }
 }
@@ -508,15 +551,15 @@ function placeCamera(dt, snap) {
   if (fp) { pos = new THREE.Vector3(p.x, 1.62, p.z).addScaledVector(f, .12); look = pos.clone().addScaledVector(f, 3).add(new THREE.Vector3(0, -.35 + pitchOff * 3, 0)); }
   else {
     atCabK += ((atCab ? 1 : 0) - atCabK) * Math.min(1, dt * 4 || 1);                 // at a console: step the camera aside so the screen shows
-    const side = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(-dist * (.12 + atCabK * .42));       // over the right shoulder
-    pos = new THREE.Vector3(p.x, 1.55 + dist * (.32 - atCabK * .12) + pitchOff * 2, p.z).addScaledVector(f, -dist).add(side);
-    look = new THREE.Vector3(p.x, 1.35 + atCabK * .45, p.z).addScaledVector(f, 2.2 - atCabK * .9).addScaledVector(side, .5 - atCabK * .5);
+    const side = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(-dist * (.12 + atCabK * .7));       // over the right shoulder; at a console far enough aside that your head never covers its screen (and aimed low, so the console sits above the pop-up)
+    pos = new THREE.Vector3(p.x, 1.55 + dist * (.32 + atCabK * .16) + pitchOff * 2, p.z).addScaledVector(f, -dist).add(side);
+    look = new THREE.Vector3(p.x, 1.35 - atCabK * .2, p.z).addScaledVector(f, 2.2 - atCabK * .9).addScaledVector(side, .5 - atCabK * .5);
   }
   pos.x = Math.max(-W + .3, Math.min(W - .3, pos.x)); pos.z = Math.max(-D + .3, Math.min(D - .3, pos.z)); pos.y = Math.min(H - .25, pos.y);
   if (snap) { camPos.copy(pos); camLook.copy(look); } else { const k = 1 - Math.exp(-dt * 10); camPos.lerp(pos, k); camLook.lerp(look, k); }
   camera.position.copy(camPos); camera.lookAt(camLook);
 }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = camera.aspect < .8 ? 84 : 60; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = camera.aspect < .8 ? 84 : 60; camera.updateProjectionMatrix(); LC = null; if (window.__diveResize) window.__diveResize(); }
 addEventListener('resize', resize); resize();
 
 /* ================= walking (A* on a 0.5 grid) ================= */
@@ -591,9 +634,9 @@ function updateLabels() {
       lblNear.firstChild.innerHTML = `${best.g.name}<small>${best.locked ? '🔒 Opens on a goal day' : td ? "On today's target · tap the console" : 'Tap the console to play'}</small>`;
     }
   }
-  lblNear.classList.toggle('show', !!nearCab && !sheetOpen && !runOpen);
+  lblNear.classList.toggle('show', !!nearCab && !sheetOpen && !runOpen && !dive.on);
   if (nearCab) place(lblNear, tmp.set(nearCab.x - nearCab.side * .2, 2.75, nearCab.z));
-  lblCoach.classList.toggle('show', clock.elapsedTime < coachUntil && !runOpen);
+  lblCoach.classList.toggle('show', clock.elapsedTime < coachUntil && !runOpen && !dive.on);
   place(lblCoach, tmp.set(coach.g.position.x, 2.3, coach.g.position.z));
 }
 function coachSay(txt, ms = 4500) { lblCoach.firstChild.innerHTML = `<i>COACH</i>${txt}`; coachUntil = clock.elapsedTime + ms / 1000; }
@@ -608,12 +651,13 @@ let coachI = 0;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const ptrs = new Map(); let down = null, dragged = false, pinch0 = 0, dist0 = 0;
 canvas.addEventListener('pointerdown', e => {
+  if (dive.on) return;
   canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) { down = { x: e.clientX, y: e.clientY, yaw, pitch: pitchOff }; dragged = false; }
   else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = distGoal; dragged = true; }
 });
 canvas.addEventListener('pointermove', e => {
-  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (dive.on || !ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; setDist(dist0 * pinch0 / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) + (dist0 < .4 ? (pinch0 - Math.hypot(a.x - b.x, a.y - b.y)) * .01 : 0)); return; }
   if (!down || ptrs.size > 1) return;
   const dx = e.clientX - down.x, dy = e.clientY - down.y;
@@ -623,9 +667,9 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', e => { ptrs.delete(e.pointerId); if (!dragged && down && !ptrs.size) tap(e.clientX, e.clientY); if (!ptrs.size) down = null; });
 canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); down = null; });
-canvas.addEventListener('wheel', e => { e.preventDefault(); setDist(distGoal + Math.sign(e.deltaY) * .6); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (dive.on) return; setDist(distGoal + Math.sign(e.deltaY) * .6); }, { passive: false });
 function setDist(v) { distGoal = Math.max(0, Math.min(7, v)); if (distGoal < .6) distGoal = 0; S.fp = distGoal === 0; $('b-view').classList.toggle('on', S.fp); }
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') { if (runOpen) closeRun(); else closeSheet(); } if ((e.key === 'Enter' || e.key.toLowerCase() === 'e') && !sheetOpen && !runOpen && nearCab) openCab(nearCab); });
+addEventListener('keydown', e => { if (dive.on) { if (e.key === 'Escape') { if (LIVE) leaveGame(); else diveOut({ done: false }); } return; } keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') { if (runOpen) closeRun(); else closeSheet(); } if ((e.key === 'Enter' || e.key.toLowerCase() === 'e') && !sheetOpen && !runOpen && nearCab) openCab(nearCab); });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -656,7 +700,7 @@ function openCab(c) {
     <div class="desc">${g.desc}</div>
     ${c.locked ? `<div style="height:14px"></div><button class="big lock" disabled>🔒 Opens on a goal day</button><div class="note">Finish today's target to open one new game.</div>`
       : `<div class="stats"><div>Your best<b>${best ?? '–'}</b></div><div>Level<b>${best ? Math.min(5, 1 + Math.floor(best / 400)) : 1}</b></div><div>Rounds<b>${S.rounds[g.id] || 0}</b></div></div><button class="big press ${td && !dn ? 'lime' : ''}" id="b-play">▶ Play</button>`}`);
-  const bp = $('b-play'); if (bp) bp.onclick = () => { closeSheet(); openRun([g.id], false); };
+  const bp = $('b-play'); if (bp) bp.onclick = () => diveRun([g.id], false);
 }
 function openLook() {
   openSheet(`<h2 style="margin:0;font:800 28px 'Barlow Condensed'">Your look</h2><div class="desc" style="margin-top:4px">Pick a hoodie. Outfits could be rewards later.</div><div class="sw">${LOOKS.map((l, i) => `<button data-l="${i}" class="${i === S.look % LOOKS.length ? 'on' : ''}" style="background:${l[0]}" aria-label="Hoodie ${i + 1}"></button>`).join('')}</div>`);
@@ -690,7 +734,8 @@ function swap(html, after) {    // crossfade with a little blur so the two state
 function segs() { [...$('segs').children].forEach((s, i) => s.style.setProperty('--p', i < qi ? 1 : 0)); }
 function showGame(anim = true) {
   const g = GI[queue[qi]]; segs();
-  if (window.GCW) { GCW.play('bg', g.id, `hall.html?play=${g.id}&rest=${queue.slice(qi + 1).join(',')}`); return; }   // the real game; the app brings you back here after
+  if (window.GCW) { GCW.play('bg', g.id, `hall.html?play=${g.id}&rest=${queue.slice(qi + 1).join(',')}`); return; }   // the real game, full page; the app brings you back here after
+  if (g.id === 'color-clash') { location.href = `game.html?id=${g.id}&n=${qi + 1}&of=${queue.length}&rest=${queue.slice(qi + 1).join(',')}`; return; }   // playable: the game's own intro is the start screen
   const html = `<div class="k">${queue.length > 1 ? `GAME ${qi + 1} OF ${queue.length}` : SKILLS[g.skill].name.toUpperCase()}</div><div class="gi" style="${giBg(g)}">${g.ic}</div><h2>${g.name}</h2>
     ${g.id === 'color-clash' ? `<div class="stand">This one is playable in the prototype.<br>30 seconds. Tap the ink colour, not the word.</div><button class="big lime press" id="r-play">▶ Start game</button>`
       : `<div class="stand">The real ${g.name} screen goes here,<br>exactly as students play it today.</div><button class="big lime press" id="r-done">Finish round</button>`}${queue.length > 1 ? '<button class="ghost press" id="r-later">Stop for now</button>' : ''}`;
@@ -725,10 +770,11 @@ function refreshDock() {
   $('finish').classList.toggle('done', !l.length);
   if (l.length) { $('fin-t').textContent = "Finish today's target"; $('fin-s').textContent = `${l.length} game${l.length > 1 ? 's' : ''} back to back · no walking`; $('fin-go').textContent = '→'; $('or').style.opacity = 1; }
   else { $('fin-t').textContent = 'Target done for today'; $('fin-s').textContent = `Goal day ${S.streak} · stay and play anything`; $('fin-go').textContent = '✓'; $('or').style.opacity = 0; }
-  $('dock').classList.toggle('hide', sheetOpen || runOpen);
-  const tp = document.getElementById('tip'); if (tp && tipI >= 0 && tipI < 3) tp.classList.toggle('on', !sheetOpen && !runOpen);
+  $('dock').classList.toggle('hide', sheetOpen || runOpen || dive.on);
+  document.querySelector('.top').style.visibility = dive.on ? 'hidden' : '';
+  const tp = document.getElementById('tip'); if (tp && tipI >= 0 && tipI < 3) tp.classList.toggle('on', !sheetOpen && !runOpen && !dive.on);
 }
-$('finish').onclick = () => { const l = left(); if (l.length) openRun(l, true); else toast('All done today 🔥'); };
+$('finish').onclick = () => { const l = left(); if (l.length) diveRun(l, true); else toast('All done today 🔥'); };
 
 /* ================= small things ================= */
 let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
@@ -772,17 +818,418 @@ let meterOn = false, lite = 0, slowFor = 0, acc = 0, frames = 0, fps = 60;
 $('b-meter').onclick = () => { meterOn = !meterOn; $('meter').classList.toggle('on', meterOn); $('b-meter').classList.toggle('on', meterOn); };
 function stepDown() { lite++; if (lite === 1) { useBloom = false; toast('Lighter glow (phone was slow)'); } if (lite === 2) { dust.visible = false; dpr = 1; renderer.setPixelRatio(1); resize(); } }
 
+/* ================= DIVE: the game plays inside the cabinet =================
+   Play → the camera flies into the cabinet's screen → the screen "switches on" (CRT) and the 2D game opens in it.
+   Behind it the camera cuts to a hall cam: you, standing at the cabinet, playing. The game tells the hall what happens
+   (postMessage: start / correct / wrong / end / exit) and the hall reacts: light, sparks, +points, streak fever, shake.
+   Exit → the screen switches off, the camera pulls back out to the hall. Today's target hops cabinet to cabinet. */
+/* LIVE (public/world, demo accounts): bridge.js made window.GCW, and the cabinet plays the REAL game: the main app in embed mode
+   (/?embed=1#g-<id>, index.html). It posts { gc:'count' | 'answer' | 'saved' | 'close' } and the hall reacts. The prototype keeps its stand-ins. */
+const LIVE = !!window.GCW;
+const FULL_PAGE = new Set();          // games that cannot play inside the cabinet open full page instead (none so far)
+const dive = { saved: null, on: false, live: false, spec: false, view: 'pov', c: null, cam: null, queue: [], qi: 0, target: false, mult: 1, fever: false, tap: 0, cheer: 0, shake: 0, rigK: 0, redK: 0, busy: false };
+const portrait = () => innerWidth < innerHeight;
+const baseFov = () => camera.aspect < .8 ? 84 : 60;
+const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const tweens = [];
+const tween = (ms, fn, ease = easeIO) => new Promise(r => { if (reduced || ms <= 0) { fn(1); r(); return; } tweens.push({ t: 0, ms, fn, ease, r }); });
+function stepTweens(dt) { for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt * 1000; const k = Math.min(1, w.t / w.ms); w.fn(w.ease(k)); if (k >= 1) { tweens.splice(i, 1); w.r(); } } }
+const wait = ms => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 60) : ms));
+
+function screenPose(c) {
+  const m = M4(c.x, 0, c.z, 0, c.ry, 0);
+  return { m, center: new THREE.Vector3(0, 1.67, .265).applyMatrix4(m), n: new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(-.19, 0, 0)).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.ry) };
+}
+function povShot(c) {         // your eyes: square on to the screen. Laptop: screen ~80% of the height. Phone: screen fills the width
+  const { center, n } = screenPose(c);
+  let d, fov;
+  if (portrait()) { fov = 72; d = .8 / .88 / (2 * Math.tan(fov * Math.PI / 360) * camera.aspect); }
+  else { fov = 50; d = .7 / .8 / (2 * Math.tan(fov * Math.PI / 360)); }
+  const pos = center.clone().addScaledVector(n, d), look = center.clone();
+  // phones: lift the picture so the screen's top edge sits at 20% (marquee above); laptops: screen a little above the middle (control deck below)
+  const top = center.clone().add(new THREE.Vector3(0, .35, 0)), saveF = camera.fov;
+  camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.clearViewOffset(); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+  const v = (portrait() ? top : center.clone()).project(camera), y = (-v.y * .5 + .5) * innerHeight;
+  camera.fov = saveF; camera.updateProjectionMatrix();
+  return { pos, look, fov, off: y - innerHeight * (portrait() ? .27 : .44) };
+}
+const liveShot = c => dive.view === 'pov' ? povShot(c) : frontShot(c);
+function povSide(s, w) {       // POV, laptop: the free strip beside the screen at depth s in front of it -> { L: sideways distance, k: scale so width w fits }
+  const d = Math.max(.3, dive.cam.pos.distanceTo(screenPose(dive.c).center)), u = Math.tan(dive.cam.fov * Math.PI / 360) * camera.aspect;
+  const xp = Math.min(.95, .45 / (d * u)), half = (d - s) * u;            // xp: the screen's edge (NDC), half: half the view's width at depth s
+  return { L: (1 + xp) / 2 * half, k: Math.min(1, (1 - xp) * half * .9 / w) };
+}
+function povBand(s) {          // POV, phone: the free band between the HUD and the screen's top edge, at depth s -> { y: height above the screen centre, h: band height } (world units)
+  const { center, n } = screenPose(dive.c), at = y => { const v = center.clone().addScaledVector(n, s).add(new THREE.Vector3(0, y, 0)).project(camera); return (-v.y * .5 + .5) * innerHeight; };
+  const p0 = at(.35), ppu = Math.max(1, (p0 - at(.85)) / .5), hud = 54, top = Math.max(hud + 20, p0);   // ppu: pixels per world unit
+  return { y: .35 + (p0 - (hud + top) / 2) / ppu, h: (top - hud) / ppu };
+}
+function placePanel() {      // POV: the game panel sits exactly on the cabinet screen (re-projected every frame, so it shakes with the world)
+  const { m } = screenPose(dive.c), M = M4(0, 1.67, .265, -.19, 0, 0).premultiply(m);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [a, b] of [[-.4, -.35], [.4, -.35], [-.4, .35], [.4, .35]]) {
+    const v = new THREE.Vector3(a, b, 0).applyMatrix4(M).project(camera), x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const ins = (x1 - x0) * .012; x0 += ins; x1 -= ins; y0 += ins;
+  if (portrait()) { x0 = Math.max(6, x0); x1 = Math.min(innerWidth - 6, x1); y1 = innerHeight - Math.max(10, innerHeight * .015); } else y1 -= ins;
+  const st = panel.style, k = `${x0 | 0},${y0 | 0},${x1 | 0},${y1 | 0}`;
+  if (panel.dataset.k !== k) { panel.dataset.k = k; st.left = x0 + 'px'; st.top = y0 + 'px'; st.width = (x1 - x0) + 'px'; st.height = (y1 - y0) + 'px'; st.right = st.bottom = 'auto'; }
+}
+function setView(v) {
+  dive.view = v; try { localStorage.setItem('gch_dive_view', v); } catch {}
+  $('dive').classList.toggle('pov', v === 'pov'); $('dv-view').textContent = v === 'pov' ? '📷 Hall cam' : '👁 My view';
+  if (v !== 'pov') { panel.removeAttribute('style'); delete panel.dataset.k; }
+}
+function frontShot(c) { const { center, n } = screenPose(c); return { pos: center.clone().addScaledVector(n, portrait() ? .56 : .62), look: center.clone(), fov: portrait() ? 84 : 62 }; }
+var LC = null;                // layout cache (strip height, panel left edge): read once per resize, not every frame
+function layoutCache() { const s = $('dv-flash').getBoundingClientRect(); LC = { strip: Math.min(.5, (parseFloat(getComputedStyle($('dive')).getPropertyValue('--strip')) || innerHeight * .25) / innerHeight), left: panel.getBoundingClientRect().left, w: s.width }; }
+function stripFrac() { if (!LC) layoutCache(); return LC.strip; }
+function specShot(c, t) {      // the hall cam: 3/4 behind you, from the aisle, so you see yourself at the glowing cabinet
+  const look = new THREE.Vector3(c.x - c.side * .8, 1.5, c.z), along = c.z > 0 ? -1 : 1;
+  const pos = look.clone().add(new THREE.Vector3(-c.side * 3.6, .85, along * (2.4 + Math.sin(t * .25) * .35)));
+  pos.x = Math.max(-W + .4, Math.min(W - .4, pos.x)); pos.z = Math.max(-D + .4, Math.min(D - .4, pos.z));
+  const d = pos.distanceTo(look), frac = portrait() ? stripFrac() : .75;
+  const fov = Math.min(104, 2 * Math.atan(1.25 / d / frac) * 180 / Math.PI);
+  return { pos, look, fov };
+}
+function applyOffset() {       // shift the picture so the hall cam's subject sits in the free space beside / above the game
+  const w = innerWidth, h = innerHeight;
+  if (!dive.spec) { camera.clearViewOffset(); return; }
+  if (portrait()) { const s = stripFrac() * h; camera.setViewOffset(w, h, 0, h / 2 - s / 2, w, h); }
+  else { if (!LC) layoutCache(); const cx = Math.max(120, LC.left / 2); camera.setViewOffset(w, h, w / 2 - cx, 0, w, h); }
+}
+function camTween(to, ms, via) {
+  const a = { pos: dive.cam.pos.clone(), look: dive.cam.look.clone(), fov: dive.cam.fov, off: dive.cam.off || 0 }, off1 = to.off || 0;
+  return tween(ms, k => {
+    if (via) { const u = 1 - k; dive.cam.pos.set(0, 0, 0).addScaledVector(a.pos, u * u).addScaledVector(via, 2 * u * k).addScaledVector(to.pos, k * k); }
+    else dive.cam.pos.lerpVectors(a.pos, to.pos, k);
+    dive.cam.look.lerpVectors(a.look, to.look, k); dive.cam.fov = a.fov + (to.fov - a.fov) * k; dive.cam.off = a.off + (off1 - a.off) * k;
+  });
+}
+const snapCam = s => { dive.cam.pos.copy(s.pos); dive.cam.look.copy(s.look); dive.cam.fov = s.fov; dive.cam.off = s.off || 0; };
+function placeMeAt(c) { me.g.position.copy(c.spot); me.g.rotation.y = c.side < 0 ? -Math.PI / 2 : Math.PI / 2; yaw = me.g.rotation.y; atCab = true; goal = null; path = []; onArrive = null; }
+
+/* ---- the reaction rig: one light, a halo round the screen, sparks, +points, a floor shockwave ---- */
+const rigLight = new THREE.PointLight('#ffffff', 0, 7, 1.4); scene.add(rigLight);      // always in the scene: adding a light later recompiles every shader (a stutter)
+const halo = new THREE.Group(); halo.matrixAutoUpdate = false; scene.add(halo);
+const haloMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+for (const [w, h, x, y] of [[.9, .045, 0, .375], [.9, .045, 0, -.375], [.045, .79, -.43, 0], [.045, .79, .43, 0]]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), haloMat); b.position.set(x, y, .006); halo.add(b); }
+const shock = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.8, .6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+scene.add(shock); let shockT = 9;
+const PN = 420, ppos = new Float32Array(PN * 3).fill(-50), pcol = new Float32Array(PN * 3), pbase = new Float32Array(PN * 3), pvel = new Float32Array(PN * 3), plife = new Float32Array(PN), pmax = new Float32Array(PN).fill(1);
+const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.BufferAttribute(ppos, 3)); pgeo.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
+const parts = new THREE.Points(pgeo, new THREE.PointsMaterial({ size: .075, map: radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+parts.frustumCulled = false; scene.add(parts); let pi = 0, pAlive = 0;
+function burst(o, n, colors, spd = 1.6, dir = null, life = 1, up = 1.2) {
+  if (reduced) n = Math.min(n, 6);
+  for (let k = 0; k < n; k++) {
+    const i = pi++ % PN, oo = typeof o === 'function' ? o() : o, c = new THREE.Color(colors[k % colors.length]), v = new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(spd * (.4 + Math.random() * .8));
+    if (dir) v.addScaledVector(dir, spd * .9); v.y += up * Math.random();
+    ppos.set([oo.x, oo.y, oo.z], i * 3); pvel.set([v.x, v.y, v.z], i * 3); pbase.set([c.r * 2.2, c.g * 2.2, c.b * 2.2], i * 3);
+    plife[i] = pmax[i] = life * (.6 + Math.random() * .6);
+  }
+  pAlive = PN;
+}
+function stepParts(dt) {
+  if (!pAlive) return; let alive = 0;
+  for (let i = 0; i < PN; i++) {
+    if (plife[i] <= 0) continue;
+    plife[i] -= dt; if (plife[i] <= 0) { ppos[i * 3 + 1] = -50; continue; } alive++;
+    pvel[i * 3 + 1] -= 3.2 * dt; for (let a = 0; a < 3; a++) { pvel[i * 3 + a] *= 1 - dt * .6; ppos[i * 3 + a] += pvel[i * 3 + a] * dt; }
+    if (ppos[i * 3 + 1] < .02) { ppos[i * 3 + 1] = .02; pvel[i * 3 + 1] *= -.35; }
+    const f = Math.min(1, plife[i] / pmax[i] * 1.6); for (let a = 0; a < 3; a++) pcol[i * 3 + a] = pbase[i * 3 + a] * f;
+  }
+  pAlive = alive; pgeo.attributes.position.needsUpdate = pgeo.attributes.color.needsUpdate = true;
+}
+const pops = Array.from({ length: 8 }, () => {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); s.visible = false; s.renderOrder = 9; scene.add(s);
+  return { s, cv, t, life: 0 };
+});
+let popI = 0;
+function popup(text, color, big) {
+  const p = pops[popI++ % pops.length], x = p.cv.getContext('2d'); x.clearRect(0, 0, 256, 96);
+  x.fillStyle = 'rgba(10,8,24,.62)'; x.beginPath(); x.roundRect(6, 12, 244, 76, 38); x.fill();       // dark pill: readable on bright cabinets too
+  neonText(x, text, 128, 50, big ? 64 : 56, color, 220);
+  p.t.needsUpdate = true; const { center, n } = screenPose(dive.c); let k = 1; p.rise = .5;
+  if (dive.view === 'pov' && !dive.spec) {      // POV: beside the screen (laptop) or in the band above it (phone), never behind the game
+    const side = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).normalize();
+    if (portrait()) { const b = povBand(.2); k = Math.min(.55, b.h * .75 / .3); p.rise = .1; p.s.position.copy(center).addScaledVector(n, .2).add(new THREE.Vector3(0, b.y - .03, 0)).addScaledVector(side, (Math.random() - .5) * .4); }   // small, in the band above the screen, under the HUD
+    else { const ps = povSide(.15, big ? 1.1 : .8); k = ps.k; p.rise = .3; p.s.position.copy(center).addScaledVector(n, .15).addScaledVector(side, (popI % 2 ? 1 : -1) * ps.L).add(new THREE.Vector3(0, -.22 + Math.random() * .14, 0)); }     // low: it floats up, and must not reach the top edge or the HUD
+  } else p.s.position.copy(center).addScaledVector(n, .35).add(new THREE.Vector3((Math.random() - .5) * .3, .62, 0)); p.s.scale.set((big ? 1.1 : .8) * k, (big ? .41 : .3) * k, 1); p.s.visible = true; p.life = 1;
+}
+function stepPops(dt) { for (const p of pops) if (p.life > 0) { p.life -= dt * (reduced ? 2 : 1.1); p.s.position.y += dt * (p.rise || .5); p.s.material.opacity = Math.min(1, p.life * 2); if (p.life <= 0) p.s.visible = false; } }
+function rigAt(c) {
+  const { m, center, n } = screenPose(c), sc = new THREE.Color(SKILLS[c.g.skill].c);
+  rigLight.color.copy(sc); rigLight.position.copy(center).addScaledVector(n, dive.view === 'pov' ? 1.7 : .7).add(new THREE.Vector3(0, dive.view === 'pov' ? .9 : 0, 0));
+  halo.matrix.copy(M4(0, 1.67, .27, -.19, 0, 0).premultiply(m)); halo.matrixWorldNeedsUpdate = true; haloMat.color.copy(sc).multiplyScalar(2.6);
+  shock.position.set(c.spot.x + c.side * .3, .03, c.z); shock.material.color.copy(sc).multiplyScalar(2.4);
+}
+function stepRig(dt, t) {
+  dive.rigK *= Math.exp(-dt * 5); dive.redK *= Math.exp(-dt * 6); dive.tap *= Math.exp(-dt * 9); dive.shake *= Math.exp(-dt * 10);
+  const live = dive.on && dive.live;
+  const pov = dive.view === 'pov' && !dive.spec;
+  rigLight.intensity = live ? (pov ? .35 + dive.rigK * 3.2 : 1.2 + Math.sin(t * 3) * .25 + dive.rigK * 9) : 0;
+  fx.visible = !live;                   // today's light cone / tick: fills the view up close, sits under the HUD in the hall cam
+  if (dive.redK > .02) rigLight.color.lerp(new THREE.Color('#FF2244'), Math.min(1, dive.redK * 2)); else if (dive.c) rigLight.color.lerp(new THREE.Color(SKILLS[dive.c.g.skill].c), Math.min(1, dt * 8));
+  haloMat.opacity = live ? (pov ? .1 : .25) + dive.rigK * .75 + (dive.fever ? .3 + Math.sin(t * 12) * .2 : 0) : 0;
+  hemi.intensity = .9 + dive.rigK * .3 - dive.redK * .35;
+  roomL.forEach((r, i) => {             // streak fever: the hall's own lights start cycling
+    if (dive.fever && live) { r.l.color.setHSL((t * .35 + i / roomL.length) % 1, .9, .55); r.l.intensity = r.i * (1.15 + Math.sin(t * 8 + i) * .25); }
+    else { r.l.color.lerp(r.c, Math.min(1, dt * 4)); r.l.intensity += (r.i * (1 - dive.redK * .6) - r.l.intensity) * Math.min(1, dt * 6); }
+  });
+  if (shockT < 1) { shockT += dt * 1.6; shock.scale.setScalar(1 + shockT * 2.6); shock.material.opacity = (1 - shockT) * .9; } else shock.material.opacity = 0;
+  stepParts(dt); stepPops(dt); stepCount(dt);
+}
+function poseMe(dt, t) {          // at the cabinet: hands on the buttons, a tap on every answer; after a good round: arms up, jump
+  if (dive.cheer > 0) {
+    dive.cheer -= dt; const k = Math.min(1, dive.cheer * 3);
+    me.arms[0].rotation.x = me.arms[1].rotation.x = -2.8 * k + Math.sin(t * 14) * .2 * k; me.arms[0].rotation.z = -.3 * k; me.arms[1].rotation.z = .3 * k;
+    me.g.position.y = reduced ? 0 : Math.abs(Math.sin(t * 9)) * .28 * k; if (dive.cheer <= 0) { me.arms[0].rotation.z = me.arms[1].rotation.z = 0; me.g.position.y = 0; }
+  } else if (dive.on && dive.spec) {
+    const e = Math.min(1, dt * 10), tp = dive.tap * .35;
+    me.arms[0].rotation.x += (-1.15 - tp * (Math.floor(t * 8) % 2) - me.arms[0].rotation.x) * e; me.arms[1].rotation.x += (-1.15 - tp * (1 - Math.floor(t * 8) % 2) - me.arms[1].rotation.x) * e;
+    me.head.rotation.x += (.12 - dive.tap * .1 - me.head.rotation.x) * e; me.legs[0].rotation.x *= 1 - e; me.legs[1].rotation.x *= 1 - e;
+  } else me.head.rotation.x *= 1 - Math.min(1, dt * 6);
+}
+
+/* ---- 3 · 2 · 1 · GO: big neon numbers pop out of the cabinet in step with the game's own countdown ---- */
+const cds = [0, 1].map(() => {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, color: new THREE.Color(.82, .82, .82) })); s.visible = false; s.renderOrder = 10; scene.add(s);   // no tone mapping: stays neon-coloured, not white
+  return { s, cv, t, life: 0, base: 1 };
+});
+function countFx(n) {
+  const c = dive.c; if (!c) return;
+  const go = !n, txt = go ? 'GO!' : String(n), col = go ? '#C6F432' : SKILLS[c.g.skill].c;
+  const { center, n: nrm } = screenPose(c), side = new THREE.Vector3().crossVectors(nrm, new THREE.Vector3(0, 1, 0)).normalize();
+  const pov = dive.view === 'pov' && !dive.spec, two = pov && !portrait();
+  cds.forEach((d, i) => {
+    if (i && !two) { d.s.visible = false; return; }
+    const x = d.cv.getContext('2d'); x.clearRect(0, 0, 256, 256); const dk = x.createRadialGradient(128, 132, 20, 128, 132, 126); dk.addColorStop(0, 'rgba(8,6,18,.7)'); dk.addColorStop(1, 'rgba(8,6,18,0)'); x.fillStyle = dk; x.fillRect(0, 0, 256, 256); x.font = `800 ${go ? 120 : 190}px "Barlow Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = col; x.shadowBlur = 36; x.fillStyle = col; x.fillText(txt, 128, 136); x.shadowBlur = 0; x.lineWidth = 5; x.strokeStyle = 'rgba(255,255,255,.75)'; x.strokeText(txt, 128, 136); d.t.needsUpdate = true;
+    const ps = two ? povSide(.2, .42 * 1.2) : null, pb = pov && !two ? povBand(.2) : null;
+    if (two) d.s.position.copy(center).addScaledVector(nrm, .2).addScaledVector(side, i ? ps.L : -ps.L);          // laptop POV: one each side of the screen, sized to the free space
+    else if (pov) d.s.position.copy(center).addScaledVector(nrm, .2).add(new THREE.Vector3(0, pb.y, 0));          // phone POV: in the band between the HUD and the screen's top edge
+    else d.s.position.copy(center).addScaledVector(nrm, .3).add(new THREE.Vector3(0, .95, 0));                   // hall cam: over the cabinet
+    d.base = two ? .42 * ps.k : pov ? Math.min(.24, pb.h * .8) : .7; d.life = 1; d.s.visible = true;
+  });
+  dive.rigK = go ? 1.4 : .8; dive.tap = .5;
+  if (go) { shockT = 0; burst(screenEdge(c), 50, [col, '#ffffff', SKILLS[c.g.skill].c], 2, nrm, 1.1); } else burst(screenEdge(c), 12, [col, '#ffffff'], 1.1, nrm, .7);
+  if (sound && AC) { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = go ? 1320 : 660; o.connect(g).connect(AC.destination); g.gain.setValueAtTime(.035, t); g.gain.exponentialRampToValueAtTime(.0001, t + (go ? .45 : .16)); o.start(t); o.stop(t + .5); }
+}
+function stepCount(dt) {
+  for (const d of cds) if (d.life > 0) {
+    d.life -= dt * 1.7; const age = 1 - d.life;
+    const k = reduced ? 1 : age < .18 ? 1.6 - age / .18 * .6 : 1 + (age - .18) * .15;       // punch in big, settle, drift
+    d.s.scale.set(d.base * k, d.base * k, 1); d.s.material.opacity = Math.min(1, d.life * 3);
+    if (d.life <= 0) d.s.visible = false;
+  }
+}
+function screenEdge(c) {      // a random point on the screen's border
+  const { m } = screenPose(c), SM = M4(0, 1.67, .3, -.19, 0, 0).premultiply(m);
+  return () => { const t = Math.random() * 2.8, v = t < .8 ? [t - .4, .37] : t < 1.4 ? [.42, t - 1.1] : t < 2.2 ? [1.8 - t, -.37] : [-.42, t - 2.5]; return new THREE.Vector3(v[0], v[1], 0).applyMatrix4(SM); };
+}
+
+/* ---- tiny synth sounds (off with 🔊) ---- */
+let AC = null, sound = true; try { sound = localStorage.getItem('gch_sound') !== '0'; } catch {}
+$('b-sound').textContent = sound ? '🔊' : '🔇';
+$('b-sound').onclick = () => { sound = !sound; $('b-sound').textContent = sound ? '🔊' : '🔇'; try { localStorage.setItem('gch_sound', sound ? '1' : '0'); } catch {} toast(sound ? 'Sound on' : 'Sound off'); };
+function audio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} if (AC && AC.state === 'suspended') AC.resume(); }
+function sfx(k, n = 1) {
+  if (!sound || !AC) return;
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g).connect(AC.destination);
+  const env = (a, d, v = .05) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
+  const f = o.frequency;
+  if (k === 'ok') { o.type = 'triangle'; f.setValueAtTime(520 + n * 80, t); f.exponentialRampToValueAtTime(900 + n * 110, t + .07); env(.004, .13); }
+  else if (k === 'no') { o.type = 'square'; f.setValueAtTime(150, t); f.exponentialRampToValueAtTime(80, t + .2); env(.004, .22, .03); }
+  else if (k === 'on') { o.type = 'sawtooth'; f.setValueAtTime(110, t); f.exponentialRampToValueAtTime(1200, t + .32); env(.02, .36, .025); }
+  else if (k === 'off') { o.type = 'sawtooth'; f.setValueAtTime(1100, t); f.exponentialRampToValueAtTime(70, t + .28); env(.01, .3, .022); }
+  else if (k === 'up') { o.type = 'triangle'; [660, 880, 1320].forEach((fr, i) => f.setValueAtTime(fr, t + i * .07)); env(.004, .38, .05); }
+  else if (k === 'win') { o.type = 'triangle'; [523, 659, 784, 1047, 1319].forEach((fr, i) => f.setValueAtTime(fr, t + i * .09)); env(.004, .7, .05); }
+  else if (k === 'whoosh') { o.type = 'sine'; f.setValueAtTime(200, t); f.exponentialRampToValueAtTime(700, t + .25); f.exponentialRampToValueAtTime(160, t + .6); env(.15, .5, .03); }
+  o.start(t); o.stop(t + .9);
+}
+
+/* ---- screen on / off ---- */
+const panel = $('dv-panel'), frameEl = $('dv-frame');
+function flash(ms = 280) { if (reduced) return Promise.resolve(); return $('dv-flash').animate([{ opacity: 0 }, { opacity: .8, offset: .3 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).finished; }
+function crtOn() {
+  $('dive').classList.add('open'); sfx('on');
+  if (reduced) return panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }).finished;
+  return panel.animate([{ transform: 'scale(.86, .006)', filter: 'brightness(5)' }, { transform: 'scale(1, .006)', filter: 'brightness(3)', offset: .35 }, { transform: 'none', filter: 'none' }], { duration: 460, easing: 'cubic-bezier(.23,1,.32,1)' }).finished;
+}
+function giveKeysBack() {          // the game frame keeps keyboard focus after it closes: hand it back to the hall so arrows / WASD work at once
+  // blur() is not enough: focus inside an iframe only leaves when something in this page takes it
+  window.focus(); canvas.focus({ preventScroll: true }); for (const k in keys) keys[k] = false;
+}
+async function crtOff() {
+  sfx('off');
+  if (reduced) await panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished;
+  else await panel.animate([{ transform: 'none', filter: 'none' }, { transform: 'scale(1, .006)', filter: 'brightness(3)', offset: .6 }, { transform: 'scale(0, .006)', filter: 'brightness(5)' }], { duration: 280, easing: 'cubic-bezier(.55,0,1,.45)' }).finished;
+  $('dive').classList.remove('open', 'fever');
+  giveKeysBack();
+}
+function hud() {
+  $('dv-k').textContent = dive.target ? `GAME ${dive.qi + 1} OF ${dive.queue.length}` : dive.c.g.name.toUpperCase();
+  $('dv-segs').innerHTML = dive.queue.length > 1 ? dive.queue.map((_, i) => `<i class="${i < dive.qi ? 'on' : i === dive.qi ? 'now' : ''}"></i>`).join('') : '';
+}
+function loadGame(c) {
+  const g = c.g, rest = dive.queue.slice(dive.qi + 1).join(','), of = dive.queue.length;
+  $('dive').style.setProperty('--sk', SKILLS[g.skill].c);
+  dive.mult = 1; dive.fever = false; dive.saved = null;
+  if (LIVE) frameEl.src = `/?embed=1#g-${g.id}`;
+  else frameEl.src = g.id === 'color-clash' ? `game.html?id=${g.id}&embed=1&n=${dive.qi + 1}&of=${of}&rest=${rest}`
+    : `standin.html?id=${g.id}&embed=1&name=${encodeURIComponent(g.name)}&ic=${encodeURIComponent(g.ic)}&c=${encodeURIComponent(SKILLS[g.skill].c)}&n=${dive.qi + 1}&of=${of}&rest=${rest}`;
+  frameEl.onload = () => { if (dive.live && frameEl.src.includes('embed=1')) try { frameEl.contentWindow.focus(); } catch {} };   // never when the blank page loads after a game: that stole the arrow keys
+  rigAt(c); hud();
+}
+
+/* ---- in, hop, out ---- */
+async function diveRun(ids, target) {
+  if (dive.on || !ids.length) return;
+  if (LIVE && FULL_PAGE.has(ids[0])) { GCW.play('bg', ids[0], `hall.html?play=${ids[0]}&rest=${ids.slice(1).join(',')}`); return; }
+  audio(); closeSheet(); tipDone('play');
+  dive.on = dive.busy = true; dive.queue = ids; dive.qi = 0; dive.target = target;
+  const c = cabs.find(c => c.g.id === ids[0]); dive.c = c;
+  refreshDock(); me.g.visible = true;
+  dive.cam = { pos: camera.position.clone(), look: camLook.clone(), fov: camera.fov, off: 0 };
+  const far = me.g.position.distanceTo(c.spot) > 2;
+  if (far) placeMeAt(c);                                   // "Finish today's target" from anywhere: you are beamed to the cabinet
+  rigAt(c); dive.rigK = .6;
+  await camTween(liveShot(c), far ? 1250 : 950, far ? new THREE.Vector3(c.x * .3, 3.2, (c.z + camera.position.z) / 2) : null);
+  await screenUp(c);
+  dive.busy = false;
+}
+function cabLive(c, v) { c.live = v; drawCab(c); scrT.needsUpdate = marT.needsUpdate = true; }
+async function screenUp(c) {
+  layoutCache(); loadGame(c); dive.live = true; cabLive(c, dive.view === 'pov' ? 'pov' : 'cam');
+  if (dive.view === 'pov') { delete panel.dataset.k; placePanel(); }          // the screen in front of you switches on, no cut
+  else { flash(); dive.spec = true; snapCam(specShot(c, clock.elapsedTime)); applyOffset(); }
+  await crtOn();
+}
+function leaveLive(c) {            // after the screen is off: back to the pose in front of the screen
+  dive.live = false; cabLive(c, null);
+  if (dive.spec) { dive.spec = false; camera.clearViewOffset(); snapCam(liveShot(c)); }
+}
+async function hopTo(next) {        // today's target: whoosh along the hall to the next cabinet without leaving the game view
+  dive.busy = true; await crtOff(); frameEl.src = 'about:blank';
+  leaveLive(dive.c);
+  const A = liveShot(dive.c), B = liveShot(next), via = A.pos.clone().lerp(B.pos, .5); via.x *= .25; via.y = 2.9;
+  sfx('whoosh'); placeMeAt(next); dive.c = next; rigAt(next);
+  await camTween(B, 1100, via);
+  await screenUp(next); dive.busy = false;
+}
+async function diveOut(res) {
+  if (!dive.on) return;
+  if (dive.busy) { setTimeout(() => diveOut(res), 300); return; }      // still switching on: leave right after
+  dive.busy = true;
+  const c = dive.c, id = c.g.id;
+  let r = null; if (res.done) r = applyResult(id, res.score || 0);
+  dive.qi++;
+  const next = res.done && !r?.nowDone && dive.target ? left().map(i => cabs.find(c => c.g.id === i))[0] : null;
+  if (next) { await hopTo(next); return; }
+  await crtOff(); frameEl.src = 'about:blank';
+  leaveLive(c);
+  placeCamera(0, true); const N = { pos: camPos.clone(), look: camLook.clone(), fov: baseFov() };   // where the normal camera wants to be
+  await camTween(N, 900);
+  dive.on = false; dive.fever = false; camera.clearViewOffset(); camera.fov = baseFov(); camera.updateProjectionMatrix(); refreshDock();
+  dive.busy = false;
+  if (!res.done) return;
+  const top = new THREE.Vector3(c.x - c.side * .1, 2.6, c.z);
+  if (r.nowDone) {
+    sfx('win'); dive.cheer = 2.2; burst(top, 160, ['#C6F432', '#FF4D8D', '#3FD0FF', '#FFB020', '#A66BFF'], 2.6, null, 2.2, 3);
+    await wait(1500);
+    queue = S.today.slice(); qi = queue.length; runOpen = true; $('run').classList.add('open'); $('run-k').textContent = "Today's target"; $('segs').innerHTML = queue.map(() => '<i></i>').join(''); segs(); refreshDock(); celebrate();
+  } else {
+    if (res.best) { sfx('win'); dive.cheer = 1.6; burst(top, 90, ['#C6F432', '#FF4D8D', '#3FD0FF', '#FFB020'], 2.2, null, 1.8, 2.4); coachSay(`New best on ${c.g.name}: ${res.score}! 🔥`, 4000); }
+    else { dive.cheer = .9; coachSay(r.wasToday ? `${c.g.name} done. ${left().length} left today.` : `Nice round: ${res.score} points.`, 3500); }
+    toast(r.wasToday ? `${c.g.name} done · ${left().length} left today` : `${c.g.name}: ${res.score} points`);
+  }
+}
+
+/* ---- what the game tells the hall ---- */
+function react(m) {
+  const c = dive.c; if (!c) return;
+  const { m: cm, center, n } = screenPose(c), sc = SKILLS[c.g.skill].c, SM = M4(0, 1.67, .3, -.19, 0, 0).premultiply(cm);
+  // sparks fly off the screen's edges (in POV the middle of the screen is covered by the game)
+  const from = () => { const t = Math.random() * 2.8, v = t < .8 ? [t - .4, .37] : t < 1.4 ? [.42, t - 1.1] : t < 2.2 ? [1.8 - t, -.37] : [-.42, t - 2.5]; return new THREE.Vector3(v[0], v[1], 0).applyMatrix4(SM); };
+  const kick = cls => { panel.classList.remove('ok', 'no'); void panel.offsetWidth; panel.classList.add(cls); };
+  if (m.type === 'start') { dive.rigK = 1; burst(from, 24, [sc, '#ffffff'], 1.2, n, .8); }
+  else if (m.type === 'correct') {
+    const mult = m.mult || 1;
+    dive.tap = 1; dive.rigK = Math.min(1.4, .7 + mult * .15); kick('ok'); sfx('ok', mult);
+    burst(from, 8 + mult * 5, [sc, '#C6F432', '#ffffff'], 1.4 + mult * .2, n, .9);
+    popup(m.label || `+${m.gain ?? 10}`, mult > 1 ? '#C6F432' : '#ffffff');
+    if (mult > dive.mult) {         // streak went up
+      shockT = 0; sfx('up'); popup(`×${mult} STREAK`, '#C6F432', true);
+      burst(new THREE.Vector3(c.x - c.side * .1, 2.5, c.z), 30 + mult * 10, ['#C6F432', sc, '#FFB020'], 2, null, 1.3, 2);
+      if (mult >= 4 && !dive.fever) { dive.fever = true; $('dive').classList.add('fever'); popup('FEVER!', '#FF4D8D', true); }
+    }
+    dive.mult = mult;
+  } else if (m.type === 'wrong') {
+    dive.redK = 1; dive.tap = .6; kick('no'); sfx('no'); if (!reduced) dive.shake = .06;
+    if (dive.fever) { dive.fever = false; $('dive').classList.remove('fever'); }
+    dive.mult = 1;
+  } else if (m.type === 'end') {
+    dive.fever = false; $('dive').classList.remove('fever'); dive.rigK = 1.2;
+    if (m.best) { sfx('win'); dive.cheer = 1.8; popup('NEW BEST!', '#C6F432', true); burst(new THREE.Vector3(c.x - c.side * .1, 2.6, c.z), 120, ['#C6F432', '#FF4D8D', '#3FD0FF', '#FFB020', '#A66BFF'], 2.4, null, 2, 2.8); }
+    else { dive.cheer = .8; burst(from, 30, [sc, '#ffffff'], 1.4, n, 1); }
+  } else if (m.type === 'count') countFx(m.n);
+  else if (m.type === 'exit') diveOut(m);
+}
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== frameEl.contentWindow || !dive.on) return;     // only our own game frame
+  const m = e.data; if (m && m.gc === 1 && typeof m.type === 'string') react(m);
+  else if (LIVE && m && typeof m.gc === 'string') fromApp(m);
+});
+function fromApp(m) {              // the real game (index.html embed mode) -> the same reactions as the stand-ins
+  if (m.gc === 'count') react({ type: 'count', n: +m.n || 0 });
+  else if (m.gc === 'answer') {
+    const k = +m.combo || 0;
+    if (m.right) react({ type: 'correct', mult: k >= 10 ? 4 : k >= 6 ? 3 : k >= 3 ? 2 : 1, label: k >= 3 ? `${k} IN A ROW` : 'RIGHT!' });
+    else react({ type: 'wrong' });
+  } else if (m.gc === 'saved') { dive.saved = { score: +m.points || 0, best: !!m.best }; react({ type: 'end', best: !!m.best }); }
+  else if (m.gc === 'close') { const sv = dive.saved; dive.saved = null; diveOut(sv ? { done: true, score: sv.score, best: sv.best } : { done: false }); }
+}
+function leaveGame() {             // Escape in the hall: the game decides (it stays if a rating sheet is open)
+  try { frameEl.contentWindow.postMessage({ gc: 'leave' }, location.origin); } catch { diveOut({ done: false }); }
+}
+try { setView(localStorage.getItem('gch_dive_view') === 'cam' ? 'cam' : 'pov'); } catch { setView('pov'); }
+$('dv-view').onclick = () => {
+  const to = dive.view === 'pov' ? 'cam' : 'pov'; setView(to);
+  if (!dive.live || dive.busy) return;
+  cabLive(dive.c, to === 'pov' ? 'pov' : 'cam'); flash();
+  if (to === 'cam') { dive.spec = true; snapCam(specShot(dive.c, clock.elapsedTime)); applyOffset(); }
+  else { dive.spec = false; camera.clearViewOffset(); snapCam(povShot(dive.c)); delete panel.dataset.k; }
+  try { frameEl.contentWindow.focus(); } catch {}
+};
+window.__diveResize = () => { if (dive.on && dive.live && !dive.busy && dive.view === 'pov') { snapCam(povShot(dive.c)); delete panel.dataset.k; } };
+function stepDive(dt, t) {
+  if (!dive.on) return;
+  if (dive.spec) { const s = specShot(dive.c, t), k = 1 - Math.exp(-dt * 3); dive.cam.pos.lerp(s.pos, k); dive.cam.look.lerp(s.look, k); dive.cam.fov = s.fov; applyOffset(); }
+  else if (dive.cam.off) camera.setViewOffset(innerWidth, innerHeight, 0, dive.cam.off, innerWidth, innerHeight); else camera.clearViewOffset();
+  me.g.visible = dive.view !== 'pov' || !dive.live && !dive.busy;   // POV: you are the camera
+  camera.position.copy(dive.cam.pos);
+  if (dive.shake > .002) camera.position.add(new THREE.Vector3((Math.random() - .5) * dive.shake, (Math.random() - .5) * dive.shake, 0));
+  camera.lookAt(dive.cam.look);
+  if (camera.fov !== dive.cam.fov) { camera.fov = dive.cam.fov; camera.updateProjectionMatrix(); }
+  if (dive.live && dive.view === 'pov') { camera.updateMatrixWorld(); placePanel(); }
+}
+
 /* ================= loop ================= */
 const clock = new THREE.Clock();
 buildMarks(); drawKiosk(); refreshDock();
 placeCamera(0, true);
 function frame() {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime; renderer.info.reset();
-  if ((!sheetOpen && !runOpen) || goal) stepMe(dt);
+  stepTweens(dt);
+  if (!dive.on && ((!sheetOpen && !runOpen) || goal)) stepMe(dt);
   dist += (distGoal - dist) * Math.min(1, dt * 8);
   if (yawGoal !== null) { const d = Math.atan2(Math.sin(yawGoal - yaw), Math.cos(yawGoal - yaw)); yaw += d * Math.min(1, dt * 5); if (Math.abs(d) < .005) yawGoal = null; }
-  placeCamera(dt);
-  marks.forEach((m, i) => { if (m.gem) { m.gem.position.y = 3.05 + Math.sin(t * 2.4 + i) * .08; m.gem.rotation.y += dt * 1.6; } if (m.ring) { const ph = (t * .8 + i * .3) % 1; m.ring.scale.set(1 + ph * .25, 1, 1 + ph * .25); m.ring.material.opacity = 1 - ph; } });
+  if (dive.on) stepDive(dt, t); else placeCamera(dt);
+  stepRig(dt, t); poseMe(dt, t);
+  marks.forEach((m, i) => { if (m.gem) { m.gem.position.y = 2.92 + Math.sin(t * 2.4 + i) * .08; m.gem.rotation.y += dt * 1.6; } if (m.ring) { const ph = (t * .8 + i * .3) % 1; m.ring.scale.set(1 + ph * .25, 1, 1 + ph * .25); m.ring.material.opacity = 1 - ph; } });
   coach.head.rotation.y = Math.max(-.6, Math.min(.6, Math.atan2(me.g.position.x - coach.g.position.x, me.g.position.z - coach.g.position.z)));
   coach.arms[1].rotation.x = t < coachUntil ? -2.4 + Math.sin(t * 9) * .25 : coach.arms[1].rotation.x * .9;
   scanT.offset.y -= dt * .25;
@@ -791,7 +1238,7 @@ function frame() {
   if (ripple.visible) { rippleT += dt; ripple.scale.setScalar(1 + rippleT * 2.5); ripple.material.opacity = 1 - rippleT * 2.2; if (rippleT > .45) ripple.visible = false; }
   kiosk.rotation.y = Math.sin(t * .4) * .5;
   updateLabels();
-  if (useBloom) composer.render(); else renderer.render(scene, camera);
+  if (useBloom && !(dive.live && coarse)) composer.render(); else renderer.render(scene, camera);   // phones: no glow while the game covers most of the screen
   acc += dt; frames++;
   if (acc >= .5) {
     fps = frames / acc; acc = 0; frames = 0;
@@ -816,7 +1263,7 @@ if (retCab) {
     else toast(r.wasToday ? `${GI[ret].name} done · ${left().length} left today` : `Nice round · ${sc} points`);
   }
 } else setTimeout(() => walkTo(new THREE.Vector3(0, 0, 12.4), () => { coachSay(coachLines()[0]); if (!tipsDone) setTimeout(() => showTip(0), 600); }), 700);
-window.__hall = { S, cabs, goToCab, walkTo, openRun, me: () => me };
+window.__hall = { S, cabs, goToCab, walkTo, openRun, diveRun, dive, react, me: () => me };
 </script>
 </body>
 </html>

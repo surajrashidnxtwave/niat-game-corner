@@ -16,15 +16,18 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('gc_theme')==='dark'?'dark':'light'}catch(e){}</script>
 <style>html.gcw-cover::after{content:'';position:fixed;inset:0;z-index:2147483000;background:#14122A radial-gradient(circle at 50% 46%,#2B2558 0,#14122A 60%)}</style>
+<script>/* Embed mode (batch DEMO only): the 3D hall plays a real game inside a cabinet with /?embed=1#g-<id> in a frame.
+   Only the game shows; the hall hears about answers, saves and leaving (embedPost). Everyone else: nothing changes. */
+try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(a&&a.pilot==='DEMO'&&/[?&]embed=1(&|$)/.test(location.search)&&window.parent!==window){window.__gcEmbed=1;document.documentElement.classList.add('gc-embed')}})()}catch(e){}</script>
 <script>/* 3D world (batch DEMO only, see CLAUDE.md): Home is /world/. Go there before the normal page shows anything, and keep the
    normal page covered while a world spot opens a real game or lesson (index.html route()/worldOpen() take the cover off). */
-try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(!a||a.pilot!=='DEMO'||sessionStorage.getItem('gc_classic')==='1')return;
+try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(window.__gcEmbed||!a||a.pilot!=='DEMO'||sessionStorage.getItem('gc_classic')==='1')return;
 var h=location.hash.slice(1),back=sessionStorage.getItem('gc_world_back');sessionStorage.setItem('gc_in','1');
 if((h===''||h==='home'||h==='login')&&!back){window.__gcw=1;location.replace('/world/');return}
 if(/^g-/.test(h)||sessionStorage.getItem('gc_world_open')||h===''||h==='home'){document.documentElement.classList.add('gcw-cover');setTimeout(function(){document.documentElement.classList.remove('gcw-cover')},9000)}})()}catch(e){}</script>
 <script>/* every visit starts on the welcome page. Its buttons come back with a #hash (#login / #home); after that, refreshes in this tab stay in the app.
    The home-screen app (?src=home-screen) and links to a screen (#drive etc.) skip it. */
-try{if(window.__gcw);else if(location.hash||/src=home-screen/.test(location.search)||sessionStorage.getItem('gc_in'))sessionStorage.setItem('gc_in','1');else location.replace('/welcome.html')}catch(e){}</script>
+try{if(window.__gcw||window.__gcEmbed);else if(location.hash||/src=home-screen/.test(location.search)||sessionStorage.getItem('gc_in'))sessionStorage.setItem('gc_in','1');else location.replace('/welcome.html')}catch(e){}</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Game Corner">
@@ -1299,7 +1302,7 @@ const W3D = (() => {
     c.style.setProperty('--gx', Math.round((x + 0.5) * 100) + '%'); c.style.setProperty('--gy', Math.round((y + 0.5) * 100) + '%');
     c.classList.add('tilt'); tilted = c;
   });
-  if (wanted()) start();
+  if (wanted() && !window.__gcEmbed) start();
   label(); addEventListener('w3d-change', label);
   return { label };
 })();
@@ -1529,6 +1532,7 @@ const FX = {
   combo:0, best:0,
   reset(){ this.combo = 0; this.best = 0; const c = $('combo'); if (c) c.classList.remove('on'); },
   result(good, soft){
+    embedPost({ gc:'answer', right: !!good, combo: good ? this.combo + 1 : 0 });
     const c = $('combo');
     if (good){
       this.combo++; this.best = Math.max(this.best, this.combo);
@@ -1557,6 +1561,10 @@ let view = null, curGame = null, cleanup = null;
 /* ===== 3D world: batch DEMO only (review build, Dec 2026). public/world/ is the home screen for demo accounts;
    its spots open the real games and lessons here, and "Back to the world" (or Home) returns to the spot. ===== */
 const inWorld = () => !!ME && ME.pilot === 'DEMO';
+const embedded = () => !!window.__gcEmbed && inWorld();
+function embedPost(m){ if (!embedded()) return; try { parent.postMessage(m, location.origin); } catch(e){} }
+/* the hall asks to leave (Escape there): same as the back button, but never while a sheet is open (the rating must be answered) */
+window.addEventListener('message', e => { if (!embedded() || e.origin !== location.origin || e.source !== parent || !e.data || e.data.gc !== 'leave') return; if (!modalOpen()) location.hash = ''; });
 const worldClassic = () => { try { return sessionStorage.getItem('gc_classic') === '1'; } catch(e){ return false; } };
 function worldUrl(){
   let b = 'index.html'; try { b = sessionStorage.getItem('gc_world_back') || b; } catch(e){}
@@ -1599,6 +1607,7 @@ function worldOpen(){
   }, 150);
 }
 function worldPill(){
+  if (embedded()) return;   /* inside a hall cabinet: no world button */
   let b = $('to-world');
   if (!b && !inWorld()) return;   /* everyone else: nothing is added */
   if (!b) {
@@ -1617,6 +1626,7 @@ function route(){
   else if (hs === 'profiles') next = 'muscles';
   else if (hs.startsWith('g-') && GAMES.find(g => g.id === hs.slice(2))) { next = 'game'; gid = hs.slice(2); }
   if (!ME) { next = 'join'; gid = null; }
+  if (embedded() && next !== 'game') { if (cleanup) { cleanup(); cleanup = null; } embedPost({ gc:'close' }); return; }   // inside a hall cabinet: leaving the game = back to the hall
   if (next === 'home' && inWorld() && !worldClassic()) { toWorld(); return; }   // demo accounts: the 3D world is home
   if (next !== 'game') { CIRCUIT = false; W3('tint', '#7B61FF'); }
   if (cleanup) { cleanup(); cleanup = null; }
@@ -1646,6 +1656,8 @@ function route(){
   if (view !== 'english' && window.Adda) Adda.leave();
   if (window.Adda) Adda.sync();
   if (view === 'game') showIntro(GAMES.find(g => g.id === gid));
+  /* inside a hall cabinet: a session left unrated last time is rated first (home never shows there) */
+  if (embedded() && view === 'game' && pendingRate) setTimeout(() => { if (view === 'game' && !modalOpen() && pendingRate) endSession('last'); }, 700);
   window.scrollTo(0,0); syncMute();
   anim($('view-' + view), { opacity:[0,1], y:[10,0] });
   renderGoal();
@@ -2009,7 +2021,7 @@ const FS = {
   el: () => document.fullscreenElement || document.webkitFullscreenElement || null,
   can: () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen),
   on(){
-    if (FS.el() || !FS.can()) return;
+    if (window.__gcEmbed || FS.el() || !FS.can()) return;
     const d = document.documentElement;
     try { const p = (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI:'hide' }); if (p && p.catch) p.catch(() => {}); } catch(e){}
   },
@@ -2063,7 +2075,7 @@ function countdown(g){
   const go = () => { ov.remove(); document.documentElement.classList.remove('warping'); play(g); };
   const b = ov.querySelector('b'), rp = ov.querySelector('.ripple'); let n = 3;
   const step = () => {
-    b.textContent = n > 0 ? n : 'GO!';
+    b.textContent = n > 0 ? n : 'GO!'; embedPost({ gc:'count', n });
     SFX.play(n > 0 ? 'count' : 'go');
     anim(b, { scale:[2.2,1], opacity:[0,1], rotate: n > 0 ? [0,0] : [-10,0] }, { type:'spring', bounce:0.35, duration:0.5 });
     anim(rp, { scale:[0.2,2.4], opacity:[0.5,0] }, { type:'tween', duration:0.6 });
@@ -2119,6 +2131,7 @@ function results(g, res, secs){
   S.kday.kg[g.skill] = (S.kday.kg[g.skill] || 0) + lift;
   queuePlay(g.id, Math.max(0, Math.round(res.score) || 0), pct, lift, secs, res.meta);
   save(); syncNow();
+  if (embedded()) embedSaved(g.id, S.pq[S.pq.length - 1].cid, Math.max(0, Math.round(res.score) || 0), res.score > prevBest && prevBest > 0);
   res.lines = (res.lines || []).concat(['💪 <b>+' + lift + ' kg</b> lifted for your ' + SKILLS[g.skill].name + ' muscle.']);
   if (CAPPED.has(g.id)) { const fl = freshLeft(g.id);
     if (fl === 0) res.lines.push('🌱 That was today’s last round of new ' + g.name + ' puzzles. New ones tomorrow. Try another game next!');
@@ -2157,7 +2170,7 @@ function results(g, res, secs){
     + (res.note ? '<div class="explain rnote">'+res.note+'</div>' : '')
     + '<div class="lines">'+(res.lines||[]).map(l => '<div>'+l+'</div>').join('')+'</div>'
     + '<div id="r-next"></div>'
-    + '<div class="row ractions"><button class="btn light" data-go="home">All workouts</button><button class="btn c" id="again">'+esc(res.again || 'Play again')+'</button></div>'
+    + '<div class="row ractions"><button class="btn light" data-go="home">'+(embedded() ? 'Back to the hall' : 'All workouts')+'</button><button class="btn c" id="again">'+esc(res.again || 'Play again')+'</button></div>'
     + '<button type="button" class="linkbtn rend" data-endsess>End session and rate it</button>'
     + '<div class="fbcard" id="r-fb" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"></div>'
     + '</div>');
@@ -3419,6 +3432,16 @@ function syncBody(){
   return { action:'sync', token: ME.token, games, plays: (S.pq || []).slice(0, 50), starts: (S.sq || []).slice(0, 50), hist, badges: S.badges || [] };
 }
 let syncing = false;
+/* inside a hall cabinet: tell the hall once the round is really on the server (retries while a sync is already running) */
+function embedSaved(id, cid, points, best){
+  let n = 0;
+  const tick = async () => {
+    if (!(S.pq || []).some(p => p.cid === cid)) { embedPost({ gc:'saved', id, points, best }); return; }
+    if (++n > 10) return;
+    await syncNow(); setTimeout(tick, n < 3 ? 600 : 2500);
+  };
+  setTimeout(tick, 400);
+}
 async function syncNow(){
   if (!ME || syncing) return;
   syncing = true;
@@ -4125,7 +4148,7 @@ function goNext(nx){
 }
 /* the next game never starts by itself: students read their results, then tap */
 function nextCard(g, el){
-  const box = el.querySelector('#r-next'); if (!box) return;
+  const box = el.querySelector('#r-next'); if (!box || embedded()) return;   // inside a hall cabinet the hall picks the next game
   const nx = nextGame(g.id);
   box.innerHTML = '<div class="autonext" style="--c:'+SKILLS[nx.skill].c+'"><span class="ic">'+svgI(nx.icon)+'</span><div><b>Up next: '+esc(nx.name)+'</b><small>'
     + (todaySecs() >= DAY_GOAL ? 'Bonus training. Every set adds kg.' : Math.ceil((DAY_GOAL - todaySecs()) / 60) + ' min left in today’s workout')
