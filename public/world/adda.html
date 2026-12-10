@@ -535,14 +535,16 @@ const mithu = (() => {
 const signCv = document.createElement('canvas'); const SC = { cols: 4, rows: 3, w: 512, h: 128 }; signCv.width = SC.cols * SC.w; signCv.height = SC.rows * SC.h;
 const signT = new THREE.CanvasTexture(signCv); signT.colorSpace = THREE.SRGBColorSpace; signT.anisotropy = 8;
 const SIGNS = [];   // [title, sub, colour]
-function signAt(list, m, title, sub, colr, lx, ly, lz, w = 1.7, h = .43, ry = 0, posts = true) {
+function signAt(list, m, title, sub, colr, lx, ly, lz, w = 1.7, h = .43, ry = 0, posts = true, body = BODY) {
   const i = SIGNS.length; SIGNS.push([title, sub, colr]);
   const mm = M4(lx, ly, lz, 0, ry, 0); if (m) mm.premultiply(m);
-  part(BODY, rb(w + .08, h + .08, .06, .02), '#5E3B20', 0, 0, -.035, 0, 0, 0, mm);
-  if (posts) for (const s of [-1, 1]) part(BODY, cy(.045, .05, ly + h / 2, 6), '#5E3B20', s * w * .4, -ly / 2 + h / 4, -.07, 0, 0, 0, mm);
+  part(body, rb(w + .08, h + .08, .06, .02), '#5E3B20', 0, 0, -.035, 0, 0, 0, mm);
+  if (posts) for (const s of [-1, 1]) part(body, cy(.045, .05, ly + h / 2, 6), '#5E3B20', s * w * .4, -ly / 2 + h / 4, -.07, 0, 0, 0, mm);
   const g = uvInto(new THREE.PlaneGeometry(w, h), (i % SC.cols) / SC.cols, 1 - (Math.floor(i / SC.cols) + 1) / SC.rows, 1 / SC.cols, 1 / SC.rows);
   part(list, g, '#fff', 0, 0, 0, 0, 0, 0, mm, 1, true);
 }
+const GSG = {}, gsg = id => GSG[id] || (GSG[id] = { s: [], b: [], obj: null });   // a game's own name sign, hidden while it is played
+function gSign(g, title, x, y, z) { const q = gsg(g.id); signAt(q.s, g.m, title, '', g.c, x, y, z, 1.7, .43, 0, true, q.b); }
 function drawSigns() {
   const x = signCv.getContext('2d');
   SIGNS.forEach(([title, sub, c], i) => {
@@ -618,11 +620,12 @@ const WATER_C = '#fff';
   part(BODY, bx(7.7, .1, .22), '#8B6B4A', 0, .05, .32, 0, 0, 0, m); part(BODY, bx(7.7, .1, .22), '#8B6B4A', 0, .05, -1.82, 0, 0, 0, m);
   for (const [x, z, r] of [[-3.9, -.4, .5], [-3.7, -1.3, .4], [3.9, -.6, .55], [3.6, .1, .35], [3.8, -1.5, .4]]) part(BODY, new THREE.DodecahedronGeometry(r), '#8F8A80', x, r * .4, z, rand(), rand(), 0, m);
   const STONES = [[.15, .0], [-.22, -.6], [.2, -1.2]];
-  for (const [x, z] of STONES) { part(BODY, cy(.27, .31, .16, 12), '#A39E93', x, .07, z, 0, 0, 0, m); part(BODY, cy(.22, .26, .02, 12), '#BDB8AC', x, .155, z, 0, 0, 0, m); }
+  const ST = []; for (const [x, z] of STONES) { part(ST, cy(.27, .31, .16, 12), '#A39E93', x, .07, z); part(ST, cy(.22, .26, .02, 12), '#BDB8AC', x, .155, z); }
+  const stonesM = mesh(ST); g.grp.add(stonesM);
   for (let i = 0; i < 14; i++) { const x = -3 + i * .45 + rand() * .2, z = -2.05 - rand() * .4, h = .5 + rand() * .5; part(BODY, cy(.02, .025, h, 4), '#4E7D2F', x, h / 2, z, rand() * .2 - .1, 0, rand() * .2 - .1, m); if (i % 3 === 0) part(BODY, cy(.045, .045, .16, 6), '#7A4E2A', x, h - .05, z, 0, 0, 0, m); }
   part(BODY, cy(.12, .16, 1.4, 7), BARK, -1.4, .7, -2.9, 0, 0, 0, m); part(BODY, ico(.85), '#3E8E41', -1.4, 1.8, -2.9, 0, 0, 0, m); part(BODY, ico(.6), '#4C9F45', -.9, 1.5, -2.7, 0, 0, 0, m);
   for (const [x, z] of [[.3, -2.35], [.45, -2.4], [.35, -2.5]]) part(BODY, ell(.05, .06, .05, 8), '#8B5A2B', x, .06, z, 0, 0, 0, m);
-  signAt(SIGN, m, 'HOP', '', g.c, -2.0, 1.15, 1.35);
+  gSign(g, 'HOP', -2.0, 1.15, 1.35);
   for (let x = -3.6; x <= 3.6; x += .9) ob(g, x, -.75, 1.0);
   const Q = [];
   part(Q, ell(.13, .14, .17, 12), '#B5651D', 0, .17, 0); part(Q, ell(.08, .09, .08, 10), '#F3D9B1', 0, .16, .12);
@@ -636,7 +639,7 @@ const WATER_C = '#fff';
   for (let i = 0; i < route.length - 1; i++) { seg.push({ a: route[i], b: route[i + 1], d: .42, hop: true }); const end = i + 1 === P.length - 1 || i + 1 === route.length - 1; seg.push({ a: route[i + 1], b: route[i + 1], d: end ? 1.8 : .55 }); }
   const TT = seg.reduce((s, x) => s + x.d, 0);
   const hs = { i: 0, dir: 1, from: V(), to: V(), k: 1, fall: false, sink: 0 };
-  SCN.flick = { g, sq, own: false };
+  SCN.flick = { g, sq, stonesM, own: false };
   const hopTo = (j, fall) => { hs.from.copy(sq.position); hs.to.copy(P[j]); if (fall) hs.to.add(V(.12, -.06, 0)); hs.k = 0; hs.fall = fall; sq.rotation.y = Math.atan2(hs.to.x - hs.from.x, hs.to.z - hs.from.z); if (!fall) hs.i = j; };
   const water = v => sq.parent.localToWorld(v.clone());
   RX.flick = {
@@ -674,7 +677,7 @@ const WATER_C = '#fff';
   part(BODY, ell(.05, .04, .05, 8), '#FFD23F', -.85, .14, -.55, 0, 0, 0, m);
   for (let i = 0; i < 9; i++) { const x = -1.8 + i * .2, h = .5 + rand() * .4; part(BODY, cy(.02, .025, h, 4), '#4E7D2F', x, h / 2, -3.2 + rand() * .2, 0, 0, rand() * .2 - .1, m); }
   part(BODY, cy(.07, .09, 1.0, 8), '#6B4A2E', 1.7, .5, .15, 0, 0, 0, m);
-  signAt(SIGN, m, 'DIVE', '', g.c, -2.0, 1.15, 1.35);
+  gSign(g, 'DIVE', -2.0, 1.15, 1.35);
   ob(g, 0, pc.z, 2.4); ob(g, 1.7, .15, .3);
   const F = [];
   [[.8, 0, '#FF8A3D'], [1.2, 2.1, '#FF6F3C'], [.55, 4.2, '#FFB020']].forEach(([r, a, c]) => { const fm = M4(Math.cos(a) * r, 0, Math.sin(a) * r, 0, -a, 0); part(F, ell(.05, .035, .085, 8), c, 0, 0, 0, 0, 0, 0, fm); part(F, new THREE.ConeGeometry(.04, .06, 4), c, 0, 0, -.1, -PI / 2, 0, 0, fm); });
@@ -727,7 +730,7 @@ const WATER_C = '#fff';
   part(BODY, new THREE.CircleGeometry(.85, 24, 0, PI), '#140F0B', 0, 0, -1.05, 0, 0, 0, m);
   part(BODY, flatQuad(1.7, .9), '#3A2E24', 0, .012, -.85, 0, 0, 0, m);
   for (const s of [-1, 1]) { part(BODY, cy(.03, .03, .9, 6), '#4A3A2A', s * 1.0, .45, -.5, 0, 0, 0, m); part(BODY, rb(.16, .2, .16, .03), '#4A3A2A', s * 1.0, 1.0, -.5, 0, 0, 0, m); part(GLOW, bx(.11, .14, .17), '#FFD27A', s * 1.0, 1.0, -.5, 0, 0, 0, m, 1.6); }
-  signAt(SIGN, m, 'ECHO', '', g.c, -2.0, 1.15, 1.35);
+  gSign(g, 'ECHO', -2.0, 1.15, 1.35);
   ob(g, 0, -3.0, 2.2); ob(g, -1.8, -1.75, 1.15); ob(g, 1.8, -1.75, 1.15); ob(g, 0, -1.1, .9); ob(g, -2.6, -.5, .5); ob(g, 2.5, -.4, .45);
   const BB = [];
   part(BB, ell(.12, .14, .11, 12), '#3D2C4E', 0, 0, 0);
@@ -748,7 +751,7 @@ const WATER_C = '#fff';
     end() { ec.lit = 1; ec.loop = 0; },
   };
   ANIM.push((t, dt) => {
-    if (SCN.echo.own) { const f = Math.sin(t * 15) * .7; batW[0].rotation.z = -f; batW[1].rotation.z = f; lampG.forEach(sp => sp.material.opacity = 0); return; }
+    if (SCN.echo.own) { if (bat.userData.by != null) bat.position.y = bat.userData.by + Math.sin(t * 2.4) * .05; const f = Math.sin(t * 15) * .7; batW[0].rotation.z = -f; batW[1].rotation.z = f; lampG.forEach(sp => sp.material.opacity = 0); return; }
     const on = RX.mode === 'echo';
     ec.flick = Math.max(0, ec.flick - dt); ec.dip = Math.max(0, ec.dip - dt);
     lampG.forEach((sp, i) => sp.material.opacity = on ? (ec.flick > 0 && Math.sin(t * 50 + i) > 0 ? .05 : .25 + ec.lit * .75) : 0);
@@ -769,10 +772,11 @@ const WATER_C = '#fff';
   part(BODY, new THREE.SphereGeometry(.36, 14, 6, 0, PI * 2, PI / 2, PI / 2), '#7A4E2A', 0, 2.36, -.42, 0, 0, 0, m);
   part(BODY, new THREE.TorusGeometry(.33, .11, 6, 18), '#8B5A2B', 0, 2.38, -.42, PI / 2, 0, 0, m);
   for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; part(BODY, cy(.012, .012, .34, 4), '#6B4423', Math.sin(a) * .36, 2.38, -.42 + Math.cos(a) * .36, rand() - .5, a, PI / 2 + rand() * .4 - .2, m); }
-  for (const [x, z, c] of [[-.1, -.48, '#BFE6E8'], [.1, -.5, '#BFE6E8'], [0, -.3, '#9DB874']]) part(BODY, ell(.075, .095, .075, 10), c, x, 2.46, z, .2, 0, x, m);
+  const NE = []; for (const [x, z, c] of [[-.1, -.48, '#BFE6E8'], [.1, -.5, '#BFE6E8'], [0, -.3, '#9DB874']]) part(NE, ell(.075, .095, .075, 10), c, x, 2.46, z, .2, 0, x);
+  const nestEggs = mesh(NE); g.grp.add(nestEggs);
   const KO = []; part(KO, ell(.1, .1, .18, 10), '#16161C', 0, 0, 0); part(KO, ell(.08, .08, .08, 10), '#16161C', 0, .08, .13); part(KO, ell(.02, .02, .01, 6), '#E53935', .06, .1, .18); part(KO, new THREE.ConeGeometry(.025, .08, 6), '#B8C04A', 0, .07, .23, PI / 2); part(KO, rb(.06, .03, .22, .01), '#16161C', 0, -.02, -.2, .4);
   const ko = mesh(KO); ko.position.set(-1.0, 3.2, -1.05); ko.rotation.y = .6; ko.scale.setScalar(1.3); g.grp.add(ko);
-  signAt(SIGN, m, 'REAL OR FAKE', '', g.c, -2.0, 1.15, 1.35);
+  gSign(g, 'REAL OR FAKE', -2.0, 1.15, 1.35);
   ob(g, 0, -1.7, .8);
   const CR = [];
   part(CR, ell(.11, .11, .2, 12), '#1F1F24', 0, .12, 0); part(CR, ell(.1, .09, .1, 10), '#6E6E78', 0, .2, .1);
@@ -781,7 +785,7 @@ const WATER_C = '#fff';
   part(CR, rb(.08, .03, .2, .01), '#1F1F24', 0, .1, -.24, .4);
   const crow = mesh(CR); crow.position.set(.34, 2.42, -.42); crow.scale.setScalar(1.6); g.grp.add(crow);
   const rf = { hop: 0, koel: 0 };
-  SCN.realfake = { g, crow, ko, rf };
+  SCN.realfake = { g, crow, ko, rf, nestEggs };
   const nest = () => g.grp.localToWorld(V(0, 2.55, -.42));
   RX.realfake = {
     ok() { rf.hop = .5; dots.burst(nest(), 18, ['#FFD23F', '#FFFFFF', '#BFE6E8'], 1, V(0, 1.2, 0), 1); },
@@ -857,7 +861,7 @@ function buildGoat() {
   for (let i = 0; i < 16; i++) { const x = -2 + (i % 8) * .57 + rand() * .1, top = i < 8; part(BODY, ico(.3 + rand() * .1, 0), top ? '#4A9445' : '#346F33', x, top ? 1.22 : .7 + rand() * .3, top ? -1.7 : -1.22, rand(), rand(), 0, m); }
   for (let i = 0; i < 7; i++) part(BODY, ell(.05, .05, .05, 6), i % 2 ? '#FFFFFF' : '#F8BBD0', -1.9 + i * .62, .9 + rand() * .3, -1.2, 0, 0, 0, m);
   for (let i = 0; i < 5; i++) part(BODY, ell(.09, .01, .05, 6), '#5DA34A', -.2 + rand() * 1.2, .012, -.6 + rand() * .6, 0, rand() * 3, 0, m);
-  signAt(SIGN, m, 'MUNCH', '', g.c, -2.0, 1.15, 1.35);
+  gSign(g, 'MUNCH', -2.0, 1.15, 1.35);
   ob(g, -1.6, -1.7, .8); ob(g, 0, -1.7, .8); ob(g, 1.6, -1.7, .8); ob(g, .55, -.7, .55);
   const goat = buildGoat(), GU = goat.userData; goat.position.set(.55, 0, -.62); goat.rotation.y = .5; goat.scale.setScalar(1.15); g.grp.add(goat);
   const st = { own: false, chomp: 0, bleh: 0, trot: 0, ph: 0, rear: 0, look: 0, flick: 0 };
@@ -905,7 +909,7 @@ function buildGoat() {
   part(BODY, bx(.72, .5, .5), '#F2E8D5', 2.75, 1.95, -.7, 0, 0, 0, m); part(BODY, new THREE.ConeGeometry(.56, .32, 4), '#C1440E', 2.75, 2.36, -.7, 0, PI / 4, 0, m);
   for (const s of [-1, 1]) part(BODY, cy(.09, .09, .02, 12), '#2A2018', 2.75 + s * .17, 1.95, -.44, PI / 2, 0, 0, m);
   part(BODY, cy(.015, .015, .6, 4), '#6B3E26', 2.75, 1.78, -.4, 0, 0, PI / 2, m);
-  signAt(SIGN, m, 'PIGEON POST', '', g.c, -2.4, 1.15, .95);
+  gSign(g, 'PIGEON POST', -2.4, 1.15, .95);
   for (const x of [-1.6, 0, 1.6]) ob(g, x, -1.9, .78); ob(g, 2.75, -.7, .4);
   const PB = [];
   part(PB, ell(.1, .1, .16, 12), '#9AA3AE', 0, 0, 0); part(PB, ell(.08, .07, .07, 10), '#5E8C7A', 0, .06, .09); part(PB, ell(.07, .06, .06, 10), '#7E5A9B', 0, .04, .11);
@@ -1028,7 +1032,9 @@ scene.add(flowers, flowerStem);
 /* ================= merge statics ================= */
 scene.add(new THREE.Mesh(mergeGeometries(BODY), new THREE.MeshLambertMaterial({ vertexColors: true })));
 scene.add(new THREE.Mesh(mergeGeometries(GLOW), new THREE.MeshBasicMaterial({ vertexColors: true })));
-scene.add(new THREE.Mesh(mergeGeometries(SIGN), new THREE.MeshBasicMaterial({ map: signT, toneMapped: false })));
+const signM = new THREE.MeshBasicMaterial({ map: signT, toneMapped: false }), bodyM = new THREE.MeshLambertMaterial({ vertexColors: true });
+scene.add(new THREE.Mesh(mergeGeometries(SIGN), signM));
+for (const q of Object.values(GSG)) { q.obj = new THREE.Group(); q.obj.add(new THREE.Mesh(mergeGeometries(q.s), signM), new THREE.Mesh(mergeGeometries(q.b), bodyM)); scene.add(q.obj); }
 scene.add(new THREE.Mesh(mergeGeometries(BLOB), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false })));
 const sky = new THREE.Mesh(mergeGeometries(SKY), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .92 })); scene.add(sky);
 const waterT = tex(256, 256, (x, w) => { x.fillStyle = '#4FB0CB'; x.fillRect(0, 0, w, w); x.lineCap = 'round'; for (let i = 0; i < 22; i++) { const px = Math.random() * w, py = Math.random() * w, l = 20 + Math.random() * 40; x.strokeStyle = `rgba(210,245,255,${.25 + Math.random() * .35})`; x.lineWidth = 3; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + l / 2, py - 6, px + l, py); x.stroke(); } });
@@ -1804,7 +1810,7 @@ function txtPlane(w, h, pxW) {
   const cv = document.createElement('canvas'); cv.width = pxW; cv.height = Math.round(pxW * h / w);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false }));
-  m.userData = { cv, x: cv.getContext('2d'), t, w, h }; return m;
+  m.renderOrder = 3; m.userData = { cv, x: cv.getContext('2d'), t, w, h }; return m;
 }
 function wrap3(x, text, maxW) { const out = []; let cur = ''; for (const w of String(text).split(/\s+/)) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); return out; }
 function fit3(x, text, maxW, maxH, font, size, min) {
@@ -1840,7 +1846,7 @@ function drawLeaf(m, word, st = '') {          // a hedge leaf with one word on 
   x.beginPath(); x.moveTo(lw, H / 2); x.bezierCurveTo(W * .12, -H * .1, W * .7, lw * .6, W - lw, H / 2); x.bezierCurveTo(W * .7, H - lw * .6, W * .12, H * 1.1, lw, H / 2); x.fill(); x.stroke();
   x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = lw * .5; x.beginPath(); x.moveTo(lw * 2, H / 2); x.lineTo(W - lw * 2, H / 2); x.stroke();
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  const ft = fit3(x, word, W * .8, H * .72, '800 #px "Plus Jakarta Sans"', Math.round(H * .5), Math.round(H * .28));
+  const ft = fit3(x, word, W * .62, H * .6, '800 #px "Plus Jakarta Sans"', Math.round(H * .5), Math.round(H * .28));
   x.lineJoin = 'round'; x.lineWidth = ft.s * .2; x.strokeStyle = st === 'glow' ? '#7A5A00' : '#1F4D1E'; ft.L.forEach((l, i) => x.strokeText(l, W / 2, H / 2 + H * .03 + (i - (ft.L.length - 1) / 2) * ft.s * 1.15));
   x.fillStyle = '#FFFFFF'; linesAt(x, ft, W / 2, H / 2 + H * .03);
   t.needsUpdate = true;
@@ -1904,6 +1910,7 @@ async function p3Up(g) {
   dive.live = true; dive.p3 = true; P3.on = true; P3.g = g; P3.mod = G3[g.id];
   $('p3').className = 'on g-' + g.id; $('p3-name').textContent = dive.target ? `${g.name} · ${dive.qi + 1} of ${dive.queue.length}` : g.name;
   $('p3-bag').textContent = ''; p3Card(''); $('p3-help').textContent = P3.mod.help; P3.score = P3.streak = 0; p3Hud(); p3Prog(0);
+  if (GSG[g.id]) GSG[g.id].obj.visible = false;
   P3.mod.setup();
   P3.fetch = LIVE ? api3({ action: 'roundstart', game: g.id, token: TOKEN }) : null;
   for (const n of [3, 2, 1, 0]) { if (!P3.on) return; countFx(n); await wait(n ? 650 : 380); }
@@ -1935,6 +1942,7 @@ function p3Save(R, g, show) {
 }
 async function p3Down() {
   P3.on = false; clearTimeout(P3.timer); P3.hold = P3.key = null; P3.taps = [];
+  if (P3.g && GSG[P3.g.id]) GSG[P3.g.id].obj.visible = true;
   P3.mod?.stop(); for (const o of P3.objs) o.parent?.remove(o); P3.objs = [];
   $('p3').className = ''; $('p3-end').hidden = true; p3Hush(); p3Card(''); p3Btns(''); canvas.style.cursor = ''; giveKeysBack();
   dive.live = false; dive.p3 = false; await wait(120);
@@ -2110,7 +2118,7 @@ G3.munch = {
     P3.t0 = Date.now(); const it = P3.items[i], grp = SCN.munch.g.grp; let done = false;
     p3Card(it.ctx === 'formal' ? '<p class="p3-ctx">📧 In a formal email or interview</p>' : '');
     this.leaves = it.words.map((w, k) => {
-      const lw = Math.max(.5, Math.min(1.3, .3 + w.length * .085)), L = own(txtPlane(lw, .4, Math.round(lw * 420)), grp);
+      const lw = Math.max(.62, Math.min(1.55, .4 + w.length * .105)), L = own(txtPlane(lw, .4, Math.round(lw * 420)), grp);
       L.userData.w = lw; L.userData.word = w; L.userData.k = k; drawLeaf(L, w); L.rotation.x = -.08; return L;
     });
     this.layout(false);
@@ -2156,7 +2164,7 @@ G3.flick = {
   help: 'Every stone right? Hop. One stone wrong? Wait, then tap it.',
   frame(P) { const n = this.span || 4.5; return { c: V(0, .35, P ? -.8 : -.75), W: P ? Math.min(3.3, n) : Math.max(4.2, n + .4), H: P ? 2.0 : 1.5, dir: V(0, 1.05, 1), rect: fr(P, .62, .7) }; },
   setup() {
-    const F = SCN.flick, grp = F.g.grp; F.own = true; F.sq.scale.setScalar(1.35);
+    const F = SCN.flick, grp = F.g.grp; F.own = true; F.stonesM.visible = false; F.sq.scale.setScalar(1.35);
     this.A = own(new THREE.Group(), grp); this.B = own(new THREE.Group(), grp);
     for (const [G, c] of [[this.A, '#9C8F7E'], [this.B, '#A89C8A']]) { const R = []; part(R, new THREE.DodecahedronGeometry(.42), c, 0, .05, 0, .3, .5, 0); part(R, cy(.36, .4, .06, 10), '#6FAE4C', 0, .3, 0); G.add(mesh(R)); }
     const N = []; for (const [x, z] of [[.1, .05], [-.08, .1], [0, -.1]]) part(N, ell(.06, .07, .06, 8), '#8B5A2B', x, .38, z); this.B.add(mesh(N));
@@ -2164,12 +2172,12 @@ G3.flick = {
   },
   reset() { this.nuts = 0; },
   start() { this.nuts = 0; p3Bag('🌰 0'); this.step(0); },
-  stop() { SCN.flick.own = false; this.stones = []; },
+  stop() { SCN.flick.own = false; SCN.flick.stonesM.visible = true; this.stones = []; },
   end() { dots.burst(this.B.getWorldPosition(V()).add(V(0, .6, 0)), 30, ['#FFD23F', '#8B5A2B', '#FFFFFF'], 1.2, V(0, 1.2, 0), 1.2); },
   layout() {                       // stones in a line (two lines on phones), banks at both ends
     const P = portrait(), maxW = P ? 3.0 : 9, gap = .14, rows = [[]]; let x = 0;
     for (const s of this.stones) { const w = s.userData.w; if (x + w > maxW && rows[rows.length - 1].length) { rows.push([]); x = 0; } rows[rows.length - 1].push(s); x += w + gap; }
-    const zs = rows.length > 1 ? [-.25, -1.3] : [-.75]; let span = 0;
+    const zs = rows.length > 1 ? [-1.3, -.25] : [-.75]; /* first line at the back: reads top to bottom */ let span = 0;
     rows.forEach((r, ri) => { const tw = r.reduce((a, s) => a + s.userData.w + gap, -gap); span = Math.max(span, tw); let cx = -tw / 2; r.forEach(s => { s.position.set(cx + s.userData.w / 2, 0, zs[ri]); cx += s.userData.w + gap; s.userData.home = s.position.clone(); }); });
     this.span = span + (P ? .5 : 2.6);
     const f = this.stones[0], l = this.stones[this.stones.length - 1];
@@ -2304,12 +2312,13 @@ G3.pairup = {
 /* ---- Real or Fake: the word is an egg in the crow's nest. Keep a real egg (a chick hatches), push out a fake one ---- */
 G3.realfake = {
   help: 'Help the crow. Keep real eggs, push out fake ones.',
-  frame: P => ({ c: V(.15, 2.62, -.42), W: P ? 2.3 : 2.9, H: P ? 1.7 : 1.6, dir: V(0, .35, 1), rect: fr(P, .66, .74) }),
+  frame: P => ({ c: V(.15, 2.6, -.42), W: P ? 1.75 : 2.8, H: P ? 1.4 : 1.45, dir: V(0, .35, 1), rect: fr(P, .66, .74) }),
   setup() {
     const R = SCN.realfake, grp = R.g.grp;
-    this.egg = own(new THREE.Group(), grp); this.egg.position.set(0, 2.8, -.42);
-    const E = []; part(E, ell(.34, .43, .3, 18), '#F4EEDF', 0, 0, 0); for (let k = 0; k < 9; k++) part(E, ell(.03, .024, .012, 6), '#C9BFA6', Math.sin(k * 2.3) * .24, .2 + Math.cos(k * 1.7) * .12, .22); this.egg.add(mesh(E));
-    this.lab = txtPlane(.66, .24, 480); this.lab.position.set(0, -.04, .305);
+    R.nestEggs.visible = false;
+    this.egg = own(new THREE.Group(), grp); this.egg.position.set(0, 2.68, -.42);
+    const E = []; part(E, ell(.24, .31, .22, 20), '#F4EEDF', 0, 0, 0); this.egg.add(mesh(E));
+    this.lab = txtPlane(.64, .2, 512); this.lab.position.set(0, -.02, .235);
     this.crowX = R.crow.position.x; R.crow.position.x = .78; this.lab.renderOrder = 5; this.egg.add(this.lab);
     const C = []; part(C, ell(.13, .13, .13, 12), '#9AA1AB', 0, 0, 0); for (const s of [-1, 1]) part(C, ell(.02, .02, .01, 6), '#111', s * .05, .04, .12); part(C, new THREE.ConeGeometry(.03, .07, 6), '#F0A43A', 0, -.01, .15, PI / 2);
     const K = []; part(K, ell(.13, .13, .13, 12), '#1B2440', 0, 0, 0); for (const s of [-1, 1]) part(K, ell(.025, .025, .01, 6), '#E5484D', s * .05, .04, .12); part(K, new THREE.ConeGeometry(.035, .08, 6), '#C9D36A', 0, -.01, .15, PI / 2);
@@ -2317,14 +2326,14 @@ G3.realfake = {
   },
   reset() { this.chicks = 0; },
   start() { this.chicks = 0; p3Bag('🐥 0'); this.step(0); },
-  stop() { SCN.realfake.crow.position.x = this.crowX; },
+  stop() { SCN.realfake.crow.position.x = this.crowX; SCN.realfake.nestEggs.visible = true; },
   end() { SCN.realfake.rf.hop = 1; },
   step(i) {
     if (!P3.on) return;
     this.chick.visible = this.koel.visible = false;
     if (i >= P3.n) { this.egg.visible = false; p3Btns(''); return p3End(); }
     p3Prog(i / P3.n);
-    P3.t0 = Date.now(); const it = P3.items[i], R = SCN.realfake, grp = R.g.grp, egg = this.egg, home = V(0, 2.8, -.42); let done = false;
+    P3.t0 = Date.now(); const it = P3.items[i], R = SCN.realfake, grp = R.g.grp, egg = this.egg, home = V(0, 2.68, -.42); let done = false;
     egg.visible = true; egg.position.copy(home); egg.rotation.set(0, 0, 0); toneT(this.lab, it.w, ''); drawTile(this.lab, it.w, '#FFFFFF', '#2A2018', '#2A2018', .5);
     egg.scale.setScalar(1); popIn(egg, 340);
     const btns = p3Btns('<button data-a="0"><b>✗ Fake egg</b>wrong spelling or not a word</button><button class="ok" data-a="1"><b>✓ Real egg</b>a real word</button>');
@@ -2360,7 +2369,7 @@ G3.realfake = {
 /* ---- Echo: the sentence is on the cave wall with dark gaps. Hear it once; tap the glowing stone for each gap; a lamp lights ---- */
 G3.echo = {
   help: 'Listen once. Tap the missing words in order.',
-  frame: P => ({ c: V(0, 1.15, .2), W: P ? 3.0 : 4.0, H: P ? 2.4 : 2.1, dir: V(0, .22, 1), rect: fr(P, .9, .86) }),
+  frame: P => ({ c: V(P ? 0 : -.3, P ? 1.4 : 1.15, .2), W: P ? 3.0 : 4.7, H: P ? 2.9 : 2.1, dir: V(0, .22, 1), rect: fr(P, .9, .86) }),
   setup() {
     const E = SCN.echo, grp = E.g.grp; E.own = true;
     this.wall = own(txtPlane(3.2, .95, 1600), grp); this.wall.position.set(0, 1.7, .05); this.wall.renderOrder = 4;
@@ -2397,7 +2406,7 @@ G3.echo = {
   },
   reset() { this.lit = 0; },
   start() { this.lit = 0; p3Bag('💡 0'); this.step(0); },
-  stop() { SCN.echo.own = false; this.audio?.pause(); },
+  stop() { SCN.echo.own = false; SCN.echo.bat.scale.setScalar(1.6); SCN.echo.bat.userData.by = null; SCN.echo.bat.rotation.set(0, 0, 0); this.audio?.pause(); },
   end() { this.lamps.forEach(l => l.material.opacity = 1); },
   listen(it) {
     this.audio?.pause(); const a = this.audio = new Audio((LIVE ? '/assets/english/voice/' : 'voice/') + it.clip); this.played = true;
@@ -2412,7 +2421,7 @@ G3.echo = {
     p3Prog(i / P3.n);
     P3.t0 = Date.now(); const it = P3.items[i], E = SCN.echo, grp = E.g.grp, st = [], picks = []; let g = 0, done = false;
     this.played = false;
-    E.bat.position.set(1.75, 2.0, .1); E.bat.rotation.set(0, -.4, 0);
+    const P = portrait(); E.bat.position.set(P ? 0 : -2.1, P ? 2.6 : 1.3, .3); E.bat.rotation.set(0, P ? 0 : .45, 0); E.bat.scale.setScalar(P ? 1.8 : 1.9); E.bat.userData.by = E.bat.position.y;
     const paint = () => { st.forEach(s => s.now = false); if (g < it.gaps.length) (st[g] = st[g] || {}).now = true; this.pos = this.drawWall(it, st); };
     paint(); popIn(this.wall, 300);
     const showGap = () => { const o = it.gaps[g].o; this.tiles.forEach((T, k) => { T.visible = true; toneT(T.userData.L, o[k]); drawTile(T.userData.L, o[k], '#2B2230', '#B9A6FF', '#F2EAFF', .5); popIn(T, 260, k * 50); }); };
