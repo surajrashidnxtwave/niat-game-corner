@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="bridge.js"></script><!-- demo accounts only: real login + real games -->
+<script src="feedback3d.js" defer></script><!-- village: Feedback any time + Log out -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Game Corner — Drive in</title>
@@ -197,6 +198,8 @@ body.cine .skip { opacity:1; pointer-events:auto; }
 .gonav button:active { transform:scale(.97); }
 .gonav em { font-style:normal; font-size:20px; width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:var(--bgc,#EFEDFB); flex:none; }
 .gonav small { display:block; font-size:10.5px; font-weight:700; color:#6B6790; margin-top:1px; }
+.gonav .out { min-width:0; align-self:flex-start; padding:6px 12px 6px 7px; background:rgba(23,20,43,.55); color:#fff; font-size:12.5px; box-shadow:none; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.gonav .out em { width:24px; height:24px; font-size:14px; background:rgba(255,255,255,.16); }
 .gonav .classic { background:var(--ink); color:#fff; } .gonav .classic small { color:#B9B3E8; } .gonav .classic em { background:rgba(255,255,255,.14); }
 @media (hover:hover) and (pointer:fine) { .gonav button:hover { transform:translateY(-1px); } }
 body.driving .gonav { opacity:.0; pointer-events:none; }
@@ -255,7 +258,9 @@ body.driving .gonav { opacity:.0; pointer-events:none; }
 <nav class="gonav hud" aria-label="More places">
   <button class="press" id="n-board" style="--bgc:#FFF1C7"><em>🏆</em><span>Leaderboard<small>Your batch's top players</small></span></button>
   <button class="press" id="n-prof" style="--bgc:#E6F7F1"><em>📊</em><span>My profile<small>Your skills and progress</small></span></button>
+  <button class="press" id="n-fb" style="--bgc:#EFE9FF"><em>💬</em><span>Feedback<small>Tell us what you think</small></span></button>
   <button class="press classic" id="n-classic"><em>📱</em><span>Classic app<small>The old 2D screens</small></span></button>
+  <button class="press out" id="n-out"><em>↩</em><span>Log out</span></button>
 </nav>
 <div class="tools hud">
   <button class="press" id="t-map" title="Map (M)">🗺</button>
@@ -1677,9 +1682,11 @@ if (returning) {
 // flow: login -> here. ?at=gym = coming back out of a building: skip the intro, stand at its door
 $('t-me').onclick = () => { location.href = 'avatar.html?next=drive.html'; };
 const backHere = () => 'drive.html?at=' + (store.get(LAST_KEY) || 'gym');
-$('n-board').onclick = () => GCW.go('leaderboard', backHere());
-$('n-prof').onclick = () => GCW.go('profiles', backHere());
+$('n-board').onclick = () => { location.href = 'stadium.html?back=' + encodeURIComponent(backHere()); };   // 3D leaderboard (owner, Dec 2026)
+$('n-prof').onclick = () => { location.href = 'room.html?back=' + encodeURIComponent(backHere()); };   // 3D profile room
 $('n-classic').onclick = () => GCW.classic(backHere());
+$('n-fb').onclick = () => window.GCWFeedback && GCWFeedback.open();     // feedback any time (feedback3d.js), same as the 2D sidebar Feedback page
+$('n-out').onclick = () => window.GCWFeedback && GCWFeedback.logout();  // asks first, then the login screen
 {
   const Q = new URLSearchParams(location.search), at = Q.get('at');
   let av = null; try { av = JSON.parse(localStorage.getItem('gc_avatar_v1')); } catch {}

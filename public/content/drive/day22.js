@@ -15,7 +15,7 @@ window.DRIVE_LESSONS[22] = { screens: [
     lines:['marks = {\'Asha\': 72, \'Ravi\': 54, \'Meena\': 90}','total = 0','for name in marks:','total = total + marks[name]','print(total / len(marks))'],
     guide:'Don’t just read the code out loud. Say why.' },
   { type:'info', kicker:'Compare', title:'One way to explain each line', visual:['🔍', '💡'],
-    pairLabel:'Line',
+    pairLabel:'Line', pairRight:'What it does, and why', pairMono:true,
     pairs:[['marks = {\'Asha\': 72, \'Ravi\': 54, \'Meena\': 90}','A dictionary: each name is a key, each mark is its value. So we can look up a mark by name.'],
            ['total = 0','Start the sum at 0. We need a box to add marks into, and it must start empty.'],
            ['for name in marks:','Loop over the dictionary. Looping over a dict gives the keys, so name is Asha, then Ravi, then Meena.'],

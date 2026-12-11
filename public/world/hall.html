@@ -169,7 +169,79 @@ button { font:inherit; color:inherit; cursor:pointer; border:0; background:none;
 #dive.pov .dv-tag .rec { display:none; }
 @media (min-aspect-ratio:1/1) { #dive.pov .dv-hud { flex-direction:column; align-items:flex-start; } }
 #dv-flash { position:absolute; inset:0; background:var(--sk); opacity:0; mix-blend-mode:screen; }
+/* today's target: after a round, the next game starts by itself in 3 s ("Stay here" stops it) */
+#dv-next { position:absolute; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); translate:-50% 0; z-index:3; display:none; align-items:center; gap:10px; padding:7px 7px 7px 16px; border-radius:24px; background:rgba(13,11,26,.9); border:1px solid var(--line); backdrop-filter:blur(12px); pointer-events:auto; font-size:14px; font-weight:800; white-space:nowrap; box-shadow:0 12px 34px rgba(0,0,0,.5); }
+#dv-next.on { display:inline-flex; animation:dvnin 260ms var(--ease-out); }
+@keyframes dvnin { from { opacity:0; translate:-50% 12px; } }
+#dv-next b { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--lime); color:#141A02; font:800 17px 'Barlow Condensed'; }
+#dv-next span { flex:1 1 auto; }
+#dv-next button { height:32px; padding:0 13px; border-radius:16px; background:rgba(255,255,255,.12); color:var(--txt); font:800 12.5px 'Plus Jakarta Sans'; cursor:pointer; }
+@media (min-aspect-ratio:1/1) { #dv-next { left:24px; top:auto; bottom:24px; translate:none; flex-wrap:wrap; padding:12px 14px; border-radius:18px; white-space:normal; max-width:calc(50vw - 380px); min-width:170px; } @keyframes dvnin { from { opacity:0; translate:0 12px; } } }
 @media (prefers-reduced-motion:reduce) { .dv-panel.ok, .dv-panel.no { animation:none; } .dv-fever::before, .dv-tag .rec { animation:none; } }
+/* ===== the 11-star session rating, as a hall sheet (the real game in the cabinet asks for it: index.html embedRate).
+   Same lines, questions and cards as the 2D Brain Gym sheet (sent by the game). Required: no ✕, a tap outside or Escape does nothing. */
+#rt { position:fixed; inset:0; z-index:25; display:flex; justify-content:center; align-items:flex-start; overflow-y:auto; overscroll-behavior:contain; padding:max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  background:radial-gradient(90% 70% at 50% 10%, rgba(80,52,190,.4), rgba(7,6,15,.78) 70%); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); opacity:0; pointer-events:none; transition:opacity 220ms ease; }
+#rt.open { opacity:1; pointer-events:auto; }
+.rt-card { position:relative; width:min(460px, 100%); margin:auto 0; background:rgba(17,14,33,.96); border:1px solid rgba(198,244,50,.28); border-radius:26px; padding:18px 16px 16px; box-shadow:0 0 0 4px rgba(8,6,18,.6), 0 0 44px rgba(108,92,255,.35), 0 30px 80px rgba(0,0,0,.6); transform:translateY(18px) scale(.97); transition:transform 340ms var(--ease-drawer); }
+#rt.open .rt-card { transform:none; }
+.rt-steps { display:flex; gap:6px; margin:0 0 14px; padding:0; list-style:none; }
+.rt-steps li { flex:1; font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); padding-top:7px; position:relative; }
+.rt-steps li::before { content:''; position:absolute; left:0; right:0; top:0; height:4px; border-radius:2px; background:rgba(255,255,255,.12); }
+.rt-steps li.on { color:var(--lime); } .rt-steps li.on::before { background:var(--lime); box-shadow:0 0 8px rgba(198,244,50,.6); }
+.rt-head { display:flex; align-items:center; gap:12px; }
+.rt-head .av { width:48px; height:48px; flex:none; border-radius:16px; display:grid; place-items:center; font-size:26px; background:rgba(198,244,50,.12); border:1px solid rgba(198,244,50,.35); }
+.rt-head b { display:block; font:800 26px/1 'Barlow Condensed'; letter-spacing:.02em; }
+.rt-head small { display:block; font-size:12.5px; color:var(--mute); margin-top:3px; font-weight:600; line-height:1.35; }
+.rt-sum { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0; }
+.rt-sum span { font-size:12px; font-weight:700; padding:5px 10px; border-radius:10px; background:rgba(255,255,255,.06); border:1px solid var(--line); color:#CFCAE8; }
+.rt-sum b { color:var(--txt); }
+.rt-card h3 { margin:16px 0 4px; font:800 25px/1.1 'Barlow Condensed'; text-align:center; }
+.rt-sub { text-align:center; color:var(--mute); font-size:13px; margin:0 0 6px; line-height:1.45; }
+.rt-safe { display:block; text-align:center; font-size:11.5px; font-weight:700; color:#5BE3B5; margin-bottom:12px; }
+.rt .lad { display:grid; gap:6px; }
+.rt .zone { display:grid; gap:3px; border-radius:18px; padding:6px; }
+.rt .zone small { display:block; padding:2px 8px 4px; font-size:10.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--mute); }
+.rt .zone.zhi { background:linear-gradient(160deg, rgba(255,176,32,.13), rgba(255,77,141,.13)); box-shadow:inset 0 0 0 1.5px rgba(255,140,60,.32); }
+.rt .zone.zhi small { color:#FFB020; }
+.rt .zone.zmid { background:rgba(255,255,255,.04); } .rt .zone.zlo { background:rgba(255,255,255,.025); }
+.rt .rung { display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; border-radius:14px; text-align:left; background:rgba(255,255,255,.05); border:1px solid var(--line); transition:transform 160ms var(--ease-out), background-color 160ms ease; }
+.rt .rung:active { transform:scale(.98); }
+@media (hover:hover) and (pointer:fine) { .rt .rung:hover { background:rgba(255,255,255,.1); } }
+.rt .rung .n { flex:none; width:44px; font:800 26px/1 'Barlow Condensed'; }
+.rt .rung .n i { font-style:normal; font-size:15px; color:#FFB020; margin-left:1px; }
+.rt .rung .t { flex:1; font-size:14.5px; font-weight:700; line-height:1.35; color:#DCD8F2; }
+.rt .lad.folded .zone:not(:has(.on)), .rt .lad.folded .rung:not(.on), .rt .lad.folded .zone small { display:none; }
+.rt .lad.folded .zone { padding:0; background:none; box-shadow:none; }
+.rt .rung.on { background:var(--violet); border-color:var(--violet); } .rt .rung.on .n, .rt .rung.on .t { color:#fff; }
+.rt .rung.on.hi6 { background:linear-gradient(120deg, #FF8A2A, #FF4D8D); border-color:transparent; box-shadow:0 0 24px rgba(255,77,141,.35); }
+.rt .chg { display:block; margin:6px auto 0; font-size:12.5px; font-weight:800; color:var(--lime); height:30px; }
+.rt .q { margin:14px 0 4px; font:800 22px/1.15 'Barlow Condensed'; text-align:center; }
+.rt .cards { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:10px; }
+.rt .cards button { padding:12px 10px; border-radius:16px; background:rgba(255,255,255,.05); border:1.5px solid var(--line); font-weight:800; font-size:13.5px; line-height:1.25; text-align:center; transition:transform 160ms var(--ease-out), border-color 160ms ease, background-color 160ms ease; }
+.rt .cards button span { display:block; font-size:24px; margin-bottom:4px; }
+.rt .cards button.on { border-color:var(--lime); background:rgba(198,244,50,.12); box-shadow:0 0 18px rgba(198,244,50,.18); }
+.rt .cards button:active { transform:scale(.97); }
+.rt .pan { margin-top:12px; } .rt .pan:empty { display:none; }
+.rt .pan small { display:block; font-size:10.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--mute); }
+.rt .pan b { display:block; font-size:14px; margin:2px 0 8px; }
+.rt .chips2 { display:flex; flex-wrap:wrap; gap:6px; }
+.rt .chips2 button { height:34px; padding:0 12px; border-radius:17px; background:rgba(255,255,255,.06); border:1px solid var(--line); font-size:13px; font-weight:700; }
+.rt .chips2 button.on { background:var(--lime); border-color:var(--lime); color:#141A02; }
+.rt textarea { width:100%; margin-top:10px; min-height:62px; border-radius:14px; border:1px solid var(--line); padding:10px 12px; font:600 14px/1.4 'Plus Jakarta Sans'; resize:none; background:rgba(255,255,255,.05); color:var(--txt); }
+.rt textarea::placeholder { color:var(--mute); }
+.rt textarea:focus { outline:2px solid rgba(198,244,50,.5); outline-offset:1px; }
+.rt .foot { margin-top:14px; }
+.rt .big:disabled { opacity:.45; cursor:default; }
+.rt .err { text-align:center; color:#FF6B85; font-size:12.5px; font-weight:700; margin-top:8px; min-height:16px; }
+.rt .done { text-align:center; padding:8px 0 4px; }
+.rt .done .hero { font-size:64px; line-height:1; filter:drop-shadow(0 0 26px rgba(198,244,50,.45)); }
+.rt .done h3 { margin:10px 0 12px; font-size:34px; }
+.rt .host { display:flex; gap:10px; align-items:flex-start; text-align:left; padding:12px; border-radius:16px; background:rgba(198,244,50,.08); border:1px solid rgba(198,244,50,.25); }
+.rt .host .av { width:38px; height:38px; flex:none; border-radius:12px; display:grid; place-items:center; font-size:20px; background:rgba(198,244,50,.15); }
+.rt .host p { margin:0; font-size:14px; line-height:1.45; } .rt .host p b { display:block; font-size:11px; letter-spacing:.08em; color:var(--lime); }
+.rt .rsum { margin-top:10px; font-size:13px; color:var(--mute); line-height:1.6; } .rt .rsum b { color:var(--txt); }
+@media (prefers-reduced-motion:reduce) { #rt, .rt-card { transition:opacity 150ms ease; } .rt-card { transform:none; } }
 @media (max-width:520px) { .pill .w { display:none; } .pill { padding:0 12px; } .brand b { font-size:19px; } }
 @media (prefers-reduced-motion:reduce) { .card, .sheet.open .card, .dock, .lbl .b, #toast { transition-property:opacity; } .done-list div { animation:none; opacity:1; transform:none; } #load b { animation:none; } }
 </style>
@@ -204,8 +276,10 @@ button { font:inherit; color:inherit; cursor:pointer; border:0; background:none;
 <div id="dive">
   <div class="dv-rect dv-panel" id="dv-panel"><iframe id="dv-frame" title="Game" allow="autoplay; vibrate; microphone"></iframe><div class="dv-fever"></div></div>
   <div class="dv-hud"><span class="dv-tag"><span class="rec"></span><span id="dv-k">HALL CAM</span></span><span class="dv-segs" id="dv-segs"></span><button class="dv-tag dv-view press" id="dv-view">📷 Hall cam</button></div>
+  <div id="dv-next" role="status" aria-live="polite"><span id="dv-next-t"></span><b id="dv-next-n">3</b><button class="press" id="dv-next-stay">Stay here</button></div>
   <div id="dv-flash"></div>
 </div>
+<div id="rt" class="rt" role="dialog" aria-modal="true" aria-labelledby="rt-title"><div class="rt-card" id="rt-card" tabindex="-1"></div></div>
 <div id="run" aria-modal="true" role="dialog">
   <div class="segs" id="segs"></div>
   <div class="runhead"><span id="run-k">Today's target</span><button class="press" id="run-x" aria-label="Back to the hall">✕</button></div>
@@ -669,7 +743,7 @@ canvas.addEventListener('pointerup', e => { ptrs.delete(e.pointerId); if (!dragg
 canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); down = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (dive.on) return; setDist(distGoal + Math.sign(e.deltaY) * .6); }, { passive: false });
 function setDist(v) { distGoal = Math.max(0, Math.min(7, v)); if (distGoal < .6) distGoal = 0; S.fp = distGoal === 0; $('b-view').classList.toggle('on', S.fp); }
-addEventListener('keydown', e => { if (dive.on) { if (e.key === 'Escape') { if (LIVE) leaveGame(); else diveOut({ done: false }); } return; } keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') { if (runOpen) closeRun(); else closeSheet(); } if ((e.key === 'Enter' || e.key.toLowerCase() === 'e') && !sheetOpen && !runOpen && nearCab) openCab(nearCab); });
+addEventListener('keydown', e => { if (RT.open) return; if (dive.on) { if (e.key === 'Escape') { if (LIVE) leaveGame(); else diveOut({ done: false }); } return; } keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') { if (runOpen) closeRun(); else closeSheet(); } if ((e.key === 'Enter' || e.key.toLowerCase() === 'e') && !sheetOpen && !runOpen && nearCab) openCab(nearCab); });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -844,14 +918,14 @@ function povShot(c) {         // your eyes: square on to the screen. Laptop: scr
   const { center, n } = screenPose(c);
   let d, fov;
   if (portrait()) { fov = 72; d = .8 / .88 / (2 * Math.tan(fov * Math.PI / 360) * camera.aspect); }
-  else { fov = 50; d = .7 / .8 / (2 * Math.tan(fov * Math.PI / 360)); }
+  else { fov = 50; d = .7 / .95 / (2 * Math.tan(fov * Math.PI / 360)); }      // laptop: the screen fills ~95% of the height (students must read the game easily)
   const pos = center.clone().addScaledVector(n, d), look = center.clone();
   // phones: lift the picture so the screen's top edge sits at 20% (marquee above); laptops: screen a little above the middle (control deck below)
   const top = center.clone().add(new THREE.Vector3(0, .35, 0)), saveF = camera.fov;
   camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.clearViewOffset(); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const v = (portrait() ? top : center.clone()).project(camera), y = (-v.y * .5 + .5) * innerHeight;
   camera.fov = saveF; camera.updateProjectionMatrix();
-  return { pos, look, fov, off: y - innerHeight * (portrait() ? .27 : .44) };
+  return { pos, look, fov, off: y - innerHeight * (portrait() ? .27 : .5) };
 }
 const liveShot = c => dive.view === 'pov' ? povShot(c) : frontShot(c);
 function povSide(s, w) {       // POV, laptop: the free strip beside the screen at depth s in front of it -> { L: sideways distance, k: scale so width w fits }
@@ -1183,17 +1257,161 @@ addEventListener('message', e => {
   const m = e.data; if (m && m.gc === 1 && typeof m.type === 'string') react(m);
   else if (LIVE && m && typeof m.gc === 'string') fromApp(m);
 });
+/* today's target: the score shows, then 3 s later the next game opens by itself (the last one goes back to the hall and celebrates).
+   It asks the game to leave, so a rating sheet that is open still has to be answered first. "Stay here", Play again or Escape stop it. */
+let nextT = null;
+function stopNext() { clearInterval(nextT); nextT = null; $('dv-next').classList.remove('on'); }
+function autoNext() {
+  stopNext();
+  const l = left().filter(id => id !== dive.c.g.id), nx = l.length ? GI[l[0]] : null;
+  $('dv-next-t').textContent = nx ? `Next: ${nx.name} in` : 'Target done! Back to the hall in';
+  let n = 3; $('dv-next-n').textContent = n; $('dv-next').classList.add('on');
+  nextT = setInterval(() => {
+    if (--n > 0) { $('dv-next-n').textContent = n; return; }
+    stopNext(); if (!dive.on || dive.busy || RT.open) return;
+    try { frameEl.contentWindow.postMessage({ gc: 'leave' }, location.origin); } catch { diveOut({ done: false }); }
+  }, 1000);
+}
+$('dv-next-stay').onclick = () => { stopNext(); try { frameEl.contentWindow.focus(); } catch {} };
 function fromApp(m) {              // the real game (index.html embed mode) -> the same reactions as the stand-ins
+  if (m.gc === 'rate') { stopNext(); rateOpen(m); return; }     // the session rating: shown here, saved by the game (it waits)
+  if (m.gc === 'rateRes') { rateRes(!!m.ok); return; }
+  if (m.gc === 'close' && RT.open) rateShut(false);             // the game closed anyway: nothing left to answer to
+  if (m.gc === 'count' || m.gc === 'close') stopNext();
   if (m.gc === 'count') react({ type: 'count', n: +m.n || 0 });
   else if (m.gc === 'answer') {
     const k = +m.combo || 0;
     if (m.right) react({ type: 'correct', mult: k >= 10 ? 4 : k >= 6 ? 3 : k >= 3 ? 2 : 1, label: k >= 3 ? `${k} IN A ROW` : 'RIGHT!' });
     else react({ type: 'wrong' });
-  } else if (m.gc === 'saved') { dive.saved = { score: +m.points || 0, best: !!m.best }; react({ type: 'end', best: !!m.best }); }
+  } else if (m.gc === 'saved') { dive.saved = { score: +m.points || 0, best: !!m.best }; react({ type: 'end', best: !!m.best }); if (dive.target) autoNext(); }
   else if (m.gc === 'close') { const sv = dive.saved; dive.saved = null; diveOut(sv ? { done: true, score: sv.score, best: sv.best } : { done: false }); }
 }
 function leaveGame() {             // Escape in the hall: the game decides (it stays if a rating sheet is open)
   try { frameEl.contentWindow.postMessage({ gc: 'leave' }, location.origin); } catch { diveOut({ done: false }); }
+}
+
+/* ---- the 11-star session rating, as a hall sheet ----
+   The real game (index.html endSession, embed mode) posts {gc:'rate', phase, rounds, time, kg, lastDay, played, send, skip, later,
+   stars: STAR_TXT, sets: BG_SETS, played_marker, thanks: FB_THANKS, host}. Same flow as the 2D sheet (feedbackSheet): ladder ->
+   it folds to the chosen line -> that star's question and cards (+ "Something else") -> chips + an optional note.
+   The answer goes back to the game ({gc:'rated'}), which saves it with its own code (same row as the 2D sheet) and replies
+   {gc:'rateRes', ok}. Required: no ✕, tap outside / Escape do nothing; "Back to training" only when ending a session (skip).
+   Two failed sends show "Try again later" (the game keeps it owed). {gc:'rateClosed'} hands control back. No voice note here. */
+const RT = { open: false, m: null, stars: 0, pick: null, chips: [], note: '', fails: 0, busy: false, sent: false, t: 0 };
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const toGame = m => { try { frameEl.contentWindow.postMessage(m, location.origin); } catch {} };
+function rtCards() {
+  const set = RT.m.sets && RT.m.sets[RT.stars]; if (!set) return [];
+  return set[1].concat([['💬', 'Something else', 'Tell us in a line', []]])
+    .map(c => ({ icon: c[0], label: c[1], q: c[2], opts: c[3] === RT.m.played_marker ? (RT.m.played || []) : (Array.isArray(c[3]) ? c[3] : []) }));
+}
+function rateOpen(m) {
+  if (!m.stars || !m.sets) return;                 // not ours to draw: the game falls back to its own sheet
+  toGame({ gc: 'rateAck' });
+  clearTimeout(RT.t);
+  Object.assign(RT, { open: true, m, stars: 0, pick: null, chips: [], note: '', fails: 0, busy: false, sent: false });
+  const host = Array.isArray(m.host) ? m.host : ['💪', 'Coach'], last = m.phase === 'last';
+  const rung = n => `<button type="button" class="rung" role="radio" aria-checked="false" data-s="${n}"><span class="n">${n}<i>★</i></span><span class="t">${escH(m.stars[n] || '')}</span></button>`;
+  $('rt-card').innerHTML = `<ol class="rt-steps"><li class="on">Rate</li><li>Tell more</li><li>Done</li></ol>
+    <div class="rt-head"><span class="av" aria-hidden="true">${escH(host[0])}</span><div><b>${last ? 'Your last session' : 'Session complete'}</b>
+      <small>${last ? `You left before ending it on ${escH(m.lastDay || 'your last visit')}. ${escH(host[1])} wants to know how it went.` : `${escH(host[1])} wants to know how it went.`}</small></div></div>
+    <div class="rt-sum"><span>🎯 <b>${+m.rounds || 0}</b> set${+m.rounds === 1 ? '' : 's'}</span><span>⏱ <b>${escH(m.time || '')}</b></span><span>🏋️ <b>+${+m.kg || 0}</b> kg</span></div>
+    <h3 id="rt-title">How high does this session go?</h3>
+    <p class="rt-sub">Most apps stop at 5 stars. Ours go to 11. Tap the line that’s true for you. Takes 10 seconds.</p>
+    <span class="rt-safe">🔒 Only the team sees this. It never changes your points.</span>
+    <div class="lad" role="radiogroup" aria-label="Session rating, 1 to 11 stars">
+      <div class="zone zhi"><small>Beyond 5 ✨ What great looks like</small>${[11, 10, 9, 8, 7].map(rung).join('')}</div>
+      <div class="zone zmid"><small>The baseline</small>${rung(5)}</div><div class="zone zlo"><small>Not there yet</small>${[3, 1].map(rung).join('')}</div></div>
+    <button type="button" class="chg" id="rt-chg" hidden>Change my rating</button>
+    <div id="rt-more"></div>
+    <div class="foot"><button type="button" class="big lime press" id="rt-send" disabled>Pick a line to rate</button><div class="err" id="rt-err" role="alert"></div>
+      ${m.skip ? `<button type="button" class="ghost press" id="rt-skip" style="width:100%">${escH(m.skip)}</button>` : ''}<div id="rt-later"></div></div>`;
+  const lad = $('rt-card').querySelector('.lad');
+  lad.querySelectorAll('.rung').forEach(b => b.onclick = () => {
+    if (RT.busy) return;
+    const was = RT.stars; RT.stars = +b.dataset.s; audio(); sfx(RT.stars >= 8 ? 'up' : 'ok', 1);
+    lad.querySelectorAll('.rung').forEach(r => { const on = r === b; r.classList.toggle('on', on); r.classList.toggle('hi6', on && RT.stars >= 6); r.setAttribute('aria-checked', on); });
+    if (RT.stars !== was) rtMore();
+    $('rt-card').querySelectorAll('.rt-steps li')[1].classList.add('on');
+    const s = $('rt-send'); s.disabled = false; s.textContent = m.send || 'Send feedback';
+    setTimeout(() => { if (!RT.open || RT.sent) return; lad.classList.add('folded'); $('rt-chg').hidden = false;
+      const mo = $('rt-more'); if (mo) $('rt').scrollTo({ top: Math.max(0, mo.offsetTop + $('rt-card').offsetTop - 120), behavior: reduced ? 'auto' : 'smooth' }); }, reduced ? 0 : 320);
+  });
+  $('rt-chg').onclick = () => { lad.classList.remove('folded'); $('rt-chg').hidden = true; };
+  $('rt-send').onclick = rateSend;
+  if ($('rt-skip')) $('rt-skip').onclick = () => { if (!RT.busy) rateShut(true); };
+  $('rt').scrollTop = 0; $('rt').classList.add('open');
+  try { $('rt-card').focus({ preventScroll: true }); } catch {}
+  coachSay(last ? 'Quick one first: how was your last session?' : 'Session done! Rate it for me. Takes 10 seconds.', 4000);
+}
+function rtMore() {
+  const set = RT.m.sets[RT.stars], cards = rtCards(); RT.pick = null; RT.chips = []; RT.note = '';
+  $('rt-more').innerHTML = `<div class="q">${escH(set[0])}</div><p class="rt-sub">Almost done. Pick the main reason. It’s optional.</p>
+    <div class="cards" role="radiogroup" aria-label="${escH(set[0])}">${cards.map((c, i) => `<button type="button" role="radio" aria-checked="false" data-i="${i}"><span aria-hidden="true">${escH(c.icon)}</span>${escH(c.label)}</button>`).join('')}</div>
+    <div class="pan" id="rt-pan"></div>`;
+  $('rt-more').querySelectorAll('.cards button').forEach(b => b.onclick = () => {
+    if (RT.busy) return;
+    const i = +b.dataset.i; if (RT.pick === i) RT.pick = null; else { RT.pick = i; RT.chips = []; RT.note = ''; }
+    sfx('ok', 0);
+    $('rt-more').querySelectorAll('.cards button').forEach(x => { const on = +x.dataset.i === RT.pick; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    rtPanel();
+  });
+}
+function rtPanel() {
+  const p = $('rt-pan'), c = RT.pick == null ? null : rtCards()[RT.pick];
+  if (!c) { p.innerHTML = ''; return; }
+  p.innerHTML = `<small>${escH(c.label)}</small><b>${escH(c.q)}</b>`
+    + (c.opts.length ? `<div class="chips2">${c.opts.map(o => `<button type="button" aria-pressed="${RT.chips.includes(o)}"${RT.chips.includes(o) ? ' class="on"' : ''}>${escH(o)}</button>`).join('')}</div>` : '')
+    + `<textarea maxlength="300" rows="2" aria-label="Note" placeholder="${c.opts.length ? 'Add a note (optional)' : 'Tell us in a line (optional)'}"></textarea>`;
+  const ta = p.querySelector('textarea'); ta.value = RT.note; ta.oninput = () => { RT.note = ta.value; };
+  p.querySelectorAll('.chips2 button').forEach(b => b.onclick = () => {
+    const on = !b.classList.contains('on'), o = b.textContent; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    if (on) RT.chips.push(o); else RT.chips.splice(RT.chips.indexOf(o), 1);
+  });
+}
+function rateSend() {
+  if (!RT.open || !RT.stars || RT.busy || RT.sent) return;
+  const c = RT.pick == null ? null : rtCards()[RT.pick];
+  const ans = { stars: RT.stars, tiles: c ? [c.label] : [], more: c && RT.chips.length ? { [c.label]: RT.chips.slice() } : {}, text: RT.note.trim().slice(0, 500) };
+  RT.busy = true; RT.ans = ans; RT.card = c;
+  const s = $('rt-send'); s.disabled = true; s.textContent = 'Sending…'; $('rt-err').textContent = '';
+  toGame({ gc: 'rated', ans });
+  clearTimeout(RT.t); RT.t = setTimeout(() => { if (RT.busy) rateRes(false); }, 25000);   // no answer from the game: let them try again
+}
+function rateRes(ok) {
+  if (!RT.open || !RT.busy) return;
+  clearTimeout(RT.t); RT.busy = false;
+  if (!ok) {
+    RT.fails++;
+    const s = $('rt-send'); s.disabled = false; s.textContent = 'Couldn’t send. Try again';
+    $('rt-err').textContent = 'Check your internet and try again.'; sfx('no');
+    if (RT.fails >= 2 && RT.m.later && !$('rt-lt')) {
+      $('rt-later').innerHTML = `<button type="button" class="ghost press" id="rt-lt" style="width:100%">${escH(RT.m.later)}</button>`;
+      $('rt-lt').onclick = () => { if (!RT.busy) rateShut(true); };
+    }
+    return;
+  }
+  RT.sent = true;
+  const st = RT.stars, band = st >= 7 ? 'high' : st >= 5 ? 'mid' : 'low', c = RT.card, ans = RT.ans;
+  const lines = (RT.m.thanks && RT.m.thanks[band]) || ['Thank you!'], line = lines[Math.floor(Math.random() * lines.length)];
+  const host = Array.isArray(RT.m.host) ? RT.m.host : ['💪', 'Coach'];
+  $('rt-card').innerHTML = `<ol class="rt-steps"><li class="on">Rate</li><li class="on">Tell more</li><li class="on">Done</li></ol>
+    <div class="done"><div class="hero">${st >= 8 ? '🚀' : st >= 5 ? '🙌' : '🛠️'}</div><h3 id="rt-title">Thank you!</h3>
+    <div class="host"><span class="av" aria-hidden="true">${escH(host[0])}</span><p><b>${escH(host[1]).toUpperCase()}</b>${escH(line)}</p></div>
+    <div class="rsum"><div>Your rating: <b>${st} ★</b></div>${c ? `<div>Main reason: <b>${escH(c.label)}</b>${ans.more[c.label] ? ' (' + escH(ans.more[c.label].join(', ')) + ')' : ''}</div>` : ''}</div></div>`;
+  sfx('win'); if (st >= 9) confetti();
+  dive.cheer = st >= 7 ? 1.6 : .8; coachSay(line, 4000);
+  RT.t = setTimeout(() => rateShut(true), 1900);
+}
+function rateShut(tell) {             // close the sheet; tell = hand control back to the game (it knows if it was sent)
+  clearTimeout(RT.t);
+  if (!RT.open) return;
+  RT.open = false; RT.busy = false; $('rt').classList.remove('open');
+  setTimeout(() => { if (!RT.open) $('rt-card').innerHTML = ''; }, 250);
+  if (!tell) return;
+  toGame({ gc: 'rateClosed' });
+  try { frameEl.contentWindow.focus(); } catch {}
+  if (dive.on && dive.target && dive.saved) autoNext();   // today's target: the countdown waited for the rating; carry on (a sent "end" closes the game anyway)
 }
 try { setView(localStorage.getItem('gch_dive_view') === 'cam' ? 'cam' : 'pov'); } catch { setView('pov'); }
 $('dv-view').onclick = () => {

@@ -1972,7 +1972,7 @@ L3 = initLessons({ scene, camera, canvas, place, sPost, stations, turbo, car, tw
   },
   onClose(d, finished, replay, secs) { if (finished && !replay) finishLesson(d, secs); else if (finished) toast(`Replayed Day ${d}. Points only count once.`); }
 });
-window.__track = { S, car, boost: m => { if (m != null) boostM = m; return { boostM, boostT }; }, get mode() { return mode; }, get parkedAt() { return parkedAt; }, posts, camera, goToday, autoTo, jumpTo, nextDayTest, openDay, tapPost, setManual, sPark, place, keys, pad, startRace, finishRace, routeFor, RS, K, openKart, get race() { return race; }, setBot(q, coins = true, lag = 0) { bot = q == null ? null : { q, coins, lag }; }, renderer };
+window.__track = { get lesson() { return L3; }, loadDay: d => loadDay(d), S, car, boost: m => { if (m != null) boostM = m; return { boostM, boostT }; }, get mode() { return mode; }, get parkedAt() { return parkedAt; }, posts, camera, goToday, autoTo, jumpTo, nextDayTest, openDay, tapPost, setManual, sPark, place, keys, pad, startRace, finishRace, routeFor, RS, K, openKart, get race() { return race; }, setBot(q, coins = true, lag = 0) { bot = q == null ? null : { q, coins, lag }; }, renderer };
 </script>
 </body>
 </html>

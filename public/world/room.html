@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="bridge.js"></script><!-- demo accounts only: the real profile numbers -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Game Corner — My room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+/* My profile as a room you walk around (3D world, demo accounts). It shows everything the 2D "My Profiles" page shows, so
+   students never need the 2D page (owner, Dec 2026):
+   - Back wall, BRAIN GYM: the brain scan screen (kg per muscle, strongest, needs work) and 8 trophy stands, one per muscle.
+     Walk to a stand: tier, kg to the next tier, personal best, what the muscle is, the games that train it (locked ones too).
+     Numbers: localStorage gc_world_me, written by index.html worldSnap().
+   - Left wall, DRIVE SCHOOL: the road map of days (/api/drive state) and the Drive Profile board: Knows / Does / Reflects for
+     Strategy, Motivation and Voice (/api/drive profile; first snapshot after Day 7).
+   - Right wall, ENGLISH ADDA: a pile of books per skill (one book per level) and the English Profile board: level, streak,
+     goal days, minutes, rounds, points, words saved, last 4 weeks, games, level-ups (/api/english profile). Private to you.
+   Walk: WASD / arrow keys, or tap the floor. Drag to look round. Tap a thing (or press E next to it) to read it. */
+@view-transition { navigation: auto; }
+:root { --lime:#C6F432; --pink:#FF4D8D; --violet:#6C5CFF; --txt:#F3F1FF; --mute:#A9A3C9; --line:rgba(255,255,255,.1); --glass:rgba(17,14,33,.84); --ease-out:cubic-bezier(.23,1,.32,1); }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; overflow:hidden; background:#120F22; color:var(--txt); font-family:'Plus Jakarta Sans', system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
+.press { transition:transform 160ms var(--ease-out), background-color 150ms ease; }
+.press:active { transform:scale(.96); }
+canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; }
+.top { position:fixed; left:0; right:0; top:0; display:flex; align-items:center; gap:10px; padding:max(12px, env(safe-area-inset-top)) 14px 0; pointer-events:none; z-index:3; }
+.top > * { pointer-events:auto; }
+.pill { height:40px; padding:0 15px; border-radius:20px; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); display:inline-flex; align-items:center; gap:7px; font-size:14px; font-weight:800; }
+.who { margin:0 auto; text-align:center; pointer-events:none; text-shadow:0 2px 12px rgba(0,0,0,.6); }
+.who b { display:block; font:800 26px/1 'Barlow Condensed'; letter-spacing:.03em; } .who small { color:var(--mute); font-size:12.5px; font-weight:700; }
+.jump { display:flex; gap:6px; }
+.jump button { height:40px; padding:0 13px; border-radius:20px; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); font-size:13.5px; font-weight:800; }
+@media (max-width:760px) { .jump .lg, .pill .lg { display:none; } .jump button { padding:0 11px; } .who b { font-size:20px; } .who small { display:none; } }
+.hint { position:fixed; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); translate:-50% 0; z-index:3; padding:10px 16px; border-radius:18px; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); font-size:13.5px; font-weight:700; white-space:nowrap; transition:opacity 300ms ease; }
+.hint.off { opacity:0; pointer-events:none; }
+.near { position:fixed; z-index:2; left:0; top:0; translate:-50% -100%; padding:8px 14px; border-radius:14px; background:rgba(12,10,26,.9); border:1px solid var(--line); font-size:14px; font-weight:800; white-space:nowrap; cursor:pointer; opacity:0; pointer-events:none; transition:opacity 160ms ease; }
+.near.on { opacity:1; pointer-events:auto; } .near small { display:block; color:var(--lime); font-size:11.5px; font-weight:800; }
+.card { position:fixed; z-index:4; right:max(16px, env(safe-area-inset-right)); top:68px; bottom:16px; width:min(430px, calc(100vw - 32px)); overflow-y:auto; padding:20px 18px 18px; border-radius:24px; background:rgba(17,14,33,.96); border:1px solid var(--line); box-shadow:0 20px 60px rgba(0,0,0,.55); display:none; overscroll-behavior:contain; }
+.card.on { display:block; animation:cin 260ms var(--ease-out); }
+@keyframes cin { from { opacity:0; translate:14px 0; } }
+@media (max-aspect-ratio:1/1) { .card { left:10px; right:10px; top:auto; bottom:max(10px, env(safe-area-inset-bottom)); width:auto; max-height:56dvh; } @keyframes cin { from { opacity:0; translate:0 14px; } } }
+.card .k { font-size:11px; font-weight:800; letter-spacing:.1em; color:var(--c, var(--lime)); }
+.card h2 { margin:4px 40px 6px 0; font:800 32px/1.02 'Barlow Condensed'; }
+.card h3 { margin:16px 0 8px; font:800 19px 'Barlow Condensed'; letter-spacing:.03em; color:#fff; }
+.card p { margin:6px 0; color:var(--mute); font-size:14px; line-height:1.45; font-weight:600; }
+.card p b { color:#fff; }
+.card .x { position:absolute; right:12px; top:12px; width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,.08); font-weight:800; }
+.tier { display:inline-block; padding:3px 10px; border-radius:10px; font-size:12px; font-weight:800; background:rgba(255,255,255,.1); }
+.tier.t0 { color:#A9A3C9; } .tier.t1 { background:#C2763F; color:#fff; } .tier.t2 { background:#AEB6C8; color:#17142B; } .tier.t3 { background:#FFC93C; color:#17142B; } .tier.t4 { background:#7CF0FF; color:#17142B; }
+.big { display:flex; align-items:baseline; gap:8px; margin:8px 0; flex-wrap:wrap; } .big b { font:800 46px/1 'Barlow Condensed'; color:#fff; } .big span { color:var(--mute); font-weight:700; }
+.bar { height:12px; border-radius:6px; background:rgba(255,255,255,.08); overflow:hidden; margin:8px 0 4px; } .bar i { display:block; height:100%; border-radius:6px; background:var(--c, var(--lime)); }
+.plates { display:flex; align-items:center; gap:12px; margin:10px 0; padding:12px; border-radius:16px; background:rgba(255,255,255,.05); }
+.plates .bb { flex:1; display:flex; align-items:center; justify-content:center; gap:3px; height:40px; position:relative; }
+.plates .bb::before { content:''; position:absolute; left:0; right:0; top:50%; height:4px; margin-top:-2px; border-radius:2px; background:#A3A8BC; }
+.plates .bb i { position:relative; width:8px; border-radius:2px; background:var(--c); } .plates .bb em { position:relative; width:46px; }
+.plates .pb b { display:block; font:800 24px 'Barlow Condensed'; color:#fff; } .plates .pb span { color:var(--mute); font-size:12px; font-weight:700; }
+.list { display:grid; gap:6px; margin:10px 0; }
+.li { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:14px; background:rgba(255,255,255,.05); font-size:14.5px; font-weight:700; text-align:left; width:100%; color:inherit; text-decoration:none; }
+button.li:hover, a.li:hover { background:rgba(255,255,255,.1); }
+.li i.d { width:12px; height:12px; border-radius:4px; flex:none; }
+.li span { flex:1; min-width:0; } .li b { font:800 18px 'Barlow Condensed'; white-space:nowrap; text-align:right; } .li small { color:var(--mute); font-weight:700; font-size:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; }
+.chip { padding:7px 12px; border-radius:12px; background:rgba(255,255,255,.08); font-size:13px; font-weight:800; color:inherit; text-decoration:none; }
+.chip.lk { color:var(--mute); background:rgba(255,255,255,.04); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+.call { padding:12px; border-radius:16px; background:rgba(255,255,255,.05); border-left:4px solid var(--c); text-align:left; }
+.call small { display:block; color:var(--mute); font-size:11.5px; font-weight:800; } .call b { display:block; font-size:15px; margin:3px 0; } .call span { color:var(--mute); font-size:12.5px; font-weight:700; }
+.stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin:10px 0; }
+.stats div { padding:10px 8px; border-radius:14px; background:rgba(255,255,255,.05); text-align:center; } .stats b { display:block; font:800 22px 'Barlow Condensed'; color:#fff; } .stats span { color:var(--mute); font-size:11.5px; font-weight:700; }
+.cal { display:grid; gap:14px; margin:12px 0 6px; }
+.cal .wk { position:relative; display:flex; justify-content:space-between; padding:0 6px; }
+.cal .wk::before { content:''; position:absolute; left:0; right:0; top:-6px; height:16px; border-bottom:2px solid #3A3550; border-radius:0 0 50% 50%; }
+.cal .wk small { position:absolute; left:-2px; top:-20px; font-size:10.5px; font-weight:800; color:var(--mute); }
+.cal i { position:relative; width:22px; height:28px; border-radius:50% 50% 45% 45%; background:#4A4566; }
+.cal i::before { content:''; position:absolute; left:6px; top:-6px; width:10px; height:7px; border-radius:2px; background:#2A2450; }
+.cal i.some { background:#5FD3C0; box-shadow:0 0 8px rgba(95,211,192,.5); } .cal i.goal { background:#FFD36B; box-shadow:0 0 14px #FFD36B, 0 0 4px #fff inset; }
+.cal i.today { animation:blink 1.2s ease-in-out infinite; outline:2px solid #fff; outline-offset:2px; }
+@keyframes blink { 50% { opacity:.55; } }
+@media (prefers-reduced-motion: reduce) { .cal i.today { animation:none; } }
+.lvbars { display:flex; gap:4px; margin:8px 0; } .lvbars i { flex:1; height:10px; border-radius:4px; background:rgba(255,255,255,.1); } .lvbars i.on { background:var(--c); }
+.dim { padding:12px; border-radius:16px; background:rgba(255,255,255,.05); border-top:4px solid var(--c); margin:8px 0; }
+.dim .h b { font-size:16px; } .dim .h span { display:block; color:var(--mute); font-size:12px; font-weight:700; }
+.drow { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13px; font-weight:700; } .drow > span:first-child { width:64px; color:var(--mute); } .drow .m { flex:1; height:10px; border-radius:5px; background:rgba(255,255,255,.08); overflow:hidden; } .drow .m i { display:block; height:100%; } .drow b { min-width:28px; text-align:right; }
+.dim .type { margin-top:8px; color:#fff; font-size:13px; font-weight:700; }
+.go { width:100%; height:48px; border-radius:16px; background:var(--lime); color:#141A02; font-weight:800; font-size:15px; margin-top:10px; }
+.go:disabled { background:rgba(255,255,255,.1); color:var(--mute); cursor:default; }
+.ghost { width:100%; height:42px; border-radius:14px; background:rgba(255,255,255,.07); font-weight:800; font-size:13.5px; margin-top:8px; }
+#load { position:fixed; inset:0; z-index:9; display:grid; place-items:center; background:#120F22; font:800 26px 'Barlow Condensed'; letter-spacing:.06em; color:var(--lime); transition:opacity 400ms ease; }
+#load.off { opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Your profile room. Walk to the Brain Gym wall, the Drive School wall or the English Adda wall. The buttons at the top take you straight there."></canvas>
+<div class="top">
+  <button class="pill press" id="b-back" aria-label="Back to the village">←<span class="lg"> Village</span></button>
+  <div class="who"><b id="who-n">My room</b><small id="who-s"></small></div>
+  <div class="jump" role="group" aria-label="Walk to"><button class="press" data-go="scan" title="Brain Gym">🧠<span class="lg"> Brain Gym</span></button><button class="press" data-go="dprof" title="Drive School">🏁<span class="lg"> Drive</span></button><button class="press" data-go="eprof" title="English Adda">🦜<span class="lg"> English</span></button></div>
+</div>
+<div class="near" id="near"></div>
+<div class="hint" id="hint">Walk with WASD or tap the floor · tap anything to read it</div>
+<div class="card" id="card" role="dialog" aria-live="polite"><button class="x press" id="card-x" aria-label="Close">✕</button><div id="card-b"></div></div>
+<div id="load">MY ROOM</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildAvatar, loadAvatar, DEFAULT } from './avatar.js';
+
+const $ = id => document.getElementById(id);
+const ME = window.GCW ? GCW.me : { id: 0, name: 'You', pilot: 'DEMO', token: '' };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(pointer: coarse)').matches;
+const portrait = () => innerWidth < innerHeight;
+const nf = n => Number(n || 0).toLocaleString('en-IN');
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const AV = loadAvatar() || DEFAULT;
+$('who-n').textContent = (AV.name || (ME.name || 'My').split(' ')[0]) + '’s room';
+const BACK = (q => /^drive\.html(\?at=\w+)?$/.test(q || '') ? q : 'drive.html')(new URLSearchParams(location.search).get('back'));
+$('b-back').onclick = () => { location.href = BACK; };
+if (coarse) $('hint').textContent = 'Tap the floor to walk · tap anything to read it';
+
+/* ================= data (same sources and wording as the 2D profile) ================= */
+const BG = [['creativity', 'Creativity', '#FF4D8D', 'Coming up with many different ideas.'], ['insight', 'Insight', '#FFB020', 'Spotting the hidden link that solves a puzzle.'],
+  ['memory', 'Memory', '#A66BFF', 'Holding facts in your head and using them.'], ['focus', 'Focus', '#3FD0FF', 'Staying quick and accurate when time is short.'],
+  ['reasoning', 'Reasoning', '#2BE0A8', 'Telling a strong argument from a weak one.'], ['flexibility', 'Flexibility', '#FF8A3D', 'Switching rules without getting stuck.'],
+  ['planning', 'Planning', '#C6F432', 'Thinking a few steps ahead before you move.'], ['ai', 'AI skills', '#6C7CFF', 'Knowing when to trust AI and when to check it.']];
+const TIERS = ['Untrained', 'Rookie', 'Lifter', 'Athlete', 'Beast'], TIER_AT = [0, 1, 300, 1000, 2000], FULL_KG = 3000;
+const tierIx = v => v >= 2000 ? 4 : v >= 1000 ? 3 : v >= 300 ? 2 : v > 0 ? 1 : 0;
+const tierTag = v => `<span class="tier t${tierIx(v)}">${TIERS[tierIx(v)]}</span>`;
+const EN = [['voc', 'Vocabulary', '#8B5CF6'], ['gra', 'Grammar', '#E8407A'], ['lis', 'Listening', '#2BB3A3'], ['rea', 'Reading', '#4C6EF5'], ['wri', 'Writing', '#F0A43A']];
+const LEVELS = ['First Sip', 'Regular', 'Chatter', 'Storyteller', 'Debater', 'Anchor', 'Headliner', 'Adda Legend'];
+const EGAMES = [['pairup', 'Dive', 'voc', '🐟'], ['realfake', 'Real or Fake', 'voc', '🥚'], ['echo', 'Echo', 'lis', '🦇'], ['flick', 'Hop', 'gra', '🐿️'], ['express', 'Express', 'gra', '🚂'], ['post', 'Pigeon Post', 'rea', '🕊️'], ['munch', 'Munch', 'wri', '🐐']];
+const GOAL = 900;   // English Adda's 15-minute goal, in seconds
+const DIM = { strategy: ['Strategy', 'How you learn', '#4C9AFF'], motivation: ['Motivation', 'How you keep going', '#FF8A3D'], voice: ['Voice', 'How you form and say your view', '#A66BFF'] };
+const DROWS = [['knows', 'Knows', 'Right answers on scenario questions'], ['does', 'Does', 'What you actually did: reviews, retries, effort on stands'], ['reflects', 'Reflects', 'Reflections, self-checks and plans']];
+
+let bg = null; try { bg = JSON.parse(localStorage.getItem('gc_world_me')); } catch {}
+const st = k => (bg && bg.skills && bg.skills[k]) || { vol: 0, best: 0, today: 0 };
+const api = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => null);
+let drive = null, dprof = null, english = null;
+const ready = Promise.all([
+  api('/api/drive', { action: 'state', token: ME.token }).then(j => { if (j && j.ok) drive = j.state; }),
+  api('/api/drive', { action: 'profile', token: ME.token }).then(j => { if (j && j.ok) dprof = j.profile; }),
+  api('/api/english', { action: 'profile', token: ME.token }).then(j => { if (j && j.ok) english = j.profile; })
+]);
+const dDone = () => drive && drive.done ? Object.keys(drive.done).filter(d => +d > 0).length : 0;
+
+/* ================= scene ================= */
+const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#120F22');
+const camera = new THREE.PerspectiveCamera(55, 1, .1, 120);
+scene.add(new THREE.HemisphereLight('#FFF1E0', '#4A3F70', 1.9));
+const sun = new THREE.DirectionalLight('#FFE6C8', 1.2); sun.position.set(4, 12, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12 }); scene.add(sun);
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o });
+const rb = (w, h, d, r = .06) => new RoundedBoxGeometry(w, h, d, 3, r);
+const add = (geo, mat, x, y, z, p = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+function tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.redraw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, w, h); draw(x, w, h); t.needsUpdate = true; }; t.redraw(); return t; }
+const flat = (w, h, t, x, y, z, ry = 0, p = scene) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m; };
+function wrap(x, text, maxW) { const words = String(text).split(' '), out = []; let l = ''; for (const w of words) { const t = l ? l + ' ' + w : w; if (x.measureText(t).width > maxW && l) { out.push(l); l = w; } else l = t; } if (l) out.push(l); return out; }
+function rr(x, X, Y, W, H, R, fill) { x.fillStyle = fill; x.beginPath(); x.roundRect(X, Y, W, H, R); x.fill(); }
+
+const RX = 11, RZ = 8, RH = 5.4;   // room half-width, half-depth, height
+const floorT = tex(512, 512, (x, w, h) => { x.fillStyle = '#9A6A45'; x.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#8E6040' : '#A3734C'; x.fillRect(0, i * 64, w, 62); x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect((i * 173) % w, i * 64, 3, 62); } });
+floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(4, 3);
+add(new THREE.PlaneGeometry(RX * 2, RZ * 2).rotateX(-Math.PI / 2), M('#ffffff', { map: floorT }), 0, 0, 0);
+add(new THREE.BoxGeometry(RX * 2, RH, .2), M('#3D3570'), 0, RH / 2, -RZ);
+add(new THREE.BoxGeometry(.2, RH, RZ * 2), M('#2F6B5E'), -RX, RH / 2, 0);   // Drive wall: teal
+add(new THREE.BoxGeometry(.2, RH, RZ * 2), M('#5A3B6E'), RX, RH / 2, 0);    // English wall: plum
+for (const [x, z, w, d] of [[0, -RZ + .15, RX * 2, .3], [-RX + .15, 0, .3, RZ * 2], [RX - .15, 0, .3, RZ * 2]]) add(new THREE.BoxGeometry(w, .25, d), M('#241F44'), x, .12, z);
+// zone rugs + a centre rug
+add(new THREE.PlaneGeometry(17, 3.4).rotateX(-Math.PI / 2), M('#2B2560'), 0, .01, -5.2);
+add(new THREE.PlaneGeometry(3.4, 12).rotateX(-Math.PI / 2), M('#1F4D44'), -9, .01, 0);
+add(new THREE.PlaneGeometry(3.4, 12).rotateX(-Math.PI / 2), M('#47304F'), 9, .01, 0);
+add(new THREE.CircleGeometry(2.2, 40).rotateX(-Math.PI / 2), M('#6C5CFF'), 0, .012, 2.8);
+add(new THREE.RingGeometry(1.85, 2, 40).rotateX(-Math.PI / 2), M('#C6F432'), 0, .015, 2.8);
+for (const x of [-6, 0, 6]) { add(new THREE.CylinderGeometry(.6, .45, .35, 16), M('#FFD9A8', { emissive: '#FFB35C', emissiveIntensity: .8 }), x, RH - .3, 2.5); const l = new THREE.PointLight('#FFD9A8', 10, 11, 1.4); l.position.set(x, RH - .7, 1); scene.add(l); }
+const signT = (txt, col) => tex(768, 128, (x, w, h) => { rr(x, 4, 4, w - 8, h - 8, 30, '#17142B'); x.fillStyle = col; x.font = '800 78px "Barlow Condensed"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 3); });
+const signs = [signT('BRAIN GYM', '#C6F432'), signT('DRIVE SCHOOL', '#18B394'), signT('ENGLISH ADDA', '#FF8FB8')];
+flat(4.2, .7, signs[0], 0, 5.0, -RZ + .12);
+flat(4.2, .7, signs[1], -RX + .12, 5.0, 0, Math.PI / 2);
+flat(4.2, .7, signs[2], RX - .12, 5.0, 0, -Math.PI / 2);
+
+/* things you can walk to and read: at = the thing, n = way it faces, r = screen-right when you face it, d = camera distance */
+const items = [];
+function item(o) { o.at = new THREE.Vector3(...o.at); o.n = new THREE.Vector3(...o.n); o.r = new THREE.Vector3(...o.r); o.spot = o.at.clone().setY(0).addScaledVector(o.n, o.stand || 1.7); items.push(o); return o; }
+
+/* ---------- Brain Gym: brain scan screen (back wall) ---------- */
+const scanT = tex(1280, 800, drawScan);
+function drawScan(x, W, H) {
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1B1640'); g.addColorStop(1, '#0E0B24'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const vols = BG.map(k => st(k[0]).vol), total = vols.reduce((a, b) => a + b, 0), today = BG.reduce((a, k) => a + (st(k[0]).today || 0), 0), trained = vols.filter(v => v > 0).length;
+  x.textBaseline = 'middle'; x.textAlign = 'left';
+  x.fillStyle = '#C6F432'; x.font = '800 64px "Barlow Condensed"'; x.fillText('BRAIN SCAN', 60, 70);
+  x.fillStyle = '#A9A3C9'; x.font = '700 34px "Plus Jakarta Sans"'; x.fillText(`${trained} of 8 muscles trained`, 60, 125);
+  // one slice per muscle; its area grows with kg lifted (full at 3,000 kg), like the 2D brain scan
+  const cx = 390, cy = 470, R = 280;
+  x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(cx, cy, R + 14, 0, 7); x.fill();
+  BG.forEach(([k, , c], i) => {
+    const a0 = -Math.PI / 2 + i * Math.PI / 4, a1 = a0 + Math.PI / 4, v = st(k).vol, r = v > 0 ? Math.max(30, R * Math.sqrt(Math.min(1, v / FULL_KG))) : 0;
+    x.fillStyle = c; x.globalAlpha = .14; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, R, a0, a1); x.fill(); x.globalAlpha = 1;
+    if (r) { x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, a0, a1); x.closePath(); x.fill(); }
+  });
+  BG.forEach(([k, , c], i) => {
+    const a0 = -Math.PI / 2 + i * Math.PI / 4, am = a0 + Math.PI / 8;
+    x.strokeStyle = '#FFFFFF'; x.lineWidth = 5; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a0) * (R + 14), cy + Math.sin(a0) * (R + 14)); x.stroke();
+    const lx = cx + Math.cos(am) * (R - 44), ly = cy + Math.sin(am) * (R - 44);
+    x.fillStyle = c; x.beginPath(); x.arc(lx, ly, 36, 0, 7); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 4; x.stroke();
+    x.fillStyle = '#17142B'; x.font = '800 26px "Barlow Condensed"'; x.textAlign = 'center'; x.fillText(nf(st(k).vol), lx, ly + 1);
+  });
+  x.textAlign = 'left';
+  x.fillStyle = '#FFFFFF'; x.font = '800 150px "Barlow Condensed"'; x.fillText(nf(total), 760, 250);
+  x.fillStyle = '#A9A3C9'; x.font = '700 38px "Plus Jakarta Sans"'; x.fillText('kg total lifted', 768, 340);
+  if (today) { rr(x, 760, 375, 310, 60, 30, '#C6F432'); x.fillStyle = '#141A02'; x.font = '800 32px "Plus Jakarta Sans"'; x.fillText(`+${nf(today)} kg today`, 785, 406); }
+  if (trained) {
+    const tr = BG.filter(k => st(k[0]).vol > 0), strong = tr.reduce((a, k) => st(k[0]).vol > st(a[0]).vol ? k : a, tr[0]), weak = BG.reduce((a, k) => st(k[0]).vol < st(a[0]).vol ? k : a, BG[0]);
+    [[strong, '💪 STRONGEST', 470], [weak, '🦵 DON’T SKIP BRAIN DAY', 600]].forEach(([k, lab, y]) => {
+      rr(x, 760, y, 470, 110, 22, 'rgba(255,255,255,.07)'); x.fillStyle = k[2]; x.fillRect(760, y, 10, 110);
+      x.fillStyle = '#A9A3C9'; x.font = '800 24px "Plus Jakarta Sans"'; x.fillText(lab, 792, y + 30);
+      x.fillStyle = '#FFFFFF'; x.font = '800 40px "Plus Jakarta Sans"'; x.fillText(k[1], 792, y + 75);
+      x.fillStyle = '#A9A3C9'; x.font = '700 30px "Plus Jakarta Sans"'; x.textAlign = 'right'; x.fillText(nf(st(k[0]).vol) + ' kg', 1205, y + 75); x.textAlign = 'left';
+    });
+  } else { x.fillStyle = '#A9A3C9'; x.font = '700 34px "Plus Jakarta Sans"'; wrap(x, 'Your brain is ready. Finish a workout to grow your first muscle.', 440).forEach((l, i) => x.fillText(l, 760, 520 + i * 46)); }
+}
+const scanG = new THREE.Group(); scanG.position.set(0, 2.6, -RZ + .2); scanG.scale.setScalar(.9); scene.add(scanG);
+add(rb(6.6, 4.3, .2, .1), M('#1A1733'), 0, 0, 0, scanG);
+flat(6.3, 3.94, scanT, 0, 0, .11, 0, scanG);
+item({ id: 'scan', obj: scanG, name: 'Brain scan', at: [0, 2.6, -RZ], n: [0, 0, 1], r: [1, 0, 0], d: 6.2, stand: 3.5, open: openScan });
+
+/* ---------- Brain Gym: 8 trophy stands ---------- */
+const metal = c => M(c, { metalness: .65, roughness: .3 });
+const TCOL = ['#6E6A88', '#C2763F', '#AEB6C8', '#FFC93C', '#7CF0FF'];
+const stands = [];
+BG.forEach((k, i) => {
+  const x0 = -7 + i * 2, g = new THREE.Group(); g.position.set(x0, 0, -5.4); scene.add(g);
+  add(new THREE.CylinderGeometry(.55, .62, 1, 24), M('#2A2450'), 0, .5, 0, g);
+  add(new THREE.CylinderGeometry(.57, .57, .06, 24), M(k[2], { emissive: k[2], emissiveIntensity: .5 }), 0, 1.02, 0, g);
+  const cup = new THREE.Group(); cup.position.y = 1.05; g.add(cup);
+  const labT = tex(400, 200, (x, w, h) => { const v = st(k[0]).vol; rr(x, 2, 2, w - 4, h - 4, 22, '#17142B'); x.fillStyle = k[2]; x.fillRect(2, 2, w - 4, 10); x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#FFFFFF'; x.font = '800 46px "Plus Jakarta Sans"'; x.fillText(k[1], w / 2, 62); x.fillStyle = k[2]; x.font = '800 46px "Barlow Condensed"'; x.fillText(nf(v) + ' kg', w / 2, 118); x.fillStyle = '#A9A3C9'; x.font = '700 30px "Plus Jakarta Sans"'; x.fillText(TIERS[tierIx(v)], w / 2, 166); });
+  flat(.95, .475, labT, 0, .55, .63, 0, g);
+  stands.push({ k, g, cup, labT, t: 0 });
+  item({ id: 'm:' + k[0], obj: g, name: k[1], at: [x0, 1.4, -5.4], n: [0, 0, 1], r: [1, 0, 0], d: 4.6, stand: 1.4, open: () => openMuscle(k[0]) });
+});
+function buildTrophies() {
+  for (const s of stands) {
+    s.cup.clear(); s.labT.redraw();
+    const v = st(s.k[0]).vol, t = tierIx(v), sc = .75 + t * .16, mt = t ? metal(TCOL[t]) : M('#4A4566');
+    add(new THREE.CylinderGeometry(.06 * sc, .09 * sc, .4 * sc, 10), mt, 0, .2 * sc, 0, s.cup);
+    add(new THREE.CylinderGeometry(.34 * sc, .12 * sc, .55 * sc, 20), mt, 0, .66 * sc, 0, s.cup);
+    for (const sx of [-1, 1]) add(new THREE.TorusGeometry(.13 * sc, .03 * sc, 6, 14, Math.PI), mt, sx * .35 * sc, .7 * sc, 0, s.cup).rotation.z = sx * Math.PI / 2;
+    add(new THREE.SphereGeometry(.09 * sc, 12, 10), M(s.k[2], { emissive: s.k[2], emissiveIntensity: t ? .9 : .1 }), 0, .7 * sc, .3 * sc, s.cup);
+    if (t >= 3) { const star = add(new THREE.OctahedronGeometry(.12 * sc), metal(TCOL[t]), 0, 1.1 * sc, 0, s.cup); star.userData.spin = true; }
+    s.t = t;
+  }
+}
+
+/* ---------- Drive School: road map + Drive Profile board (left wall) ---------- */
+const mapT = tex(1024, 720, drawMap);
+function drawMap(x, W, H) {
+  const last = drive ? drive.lastBuilt || 28 : 28, done = drive && drive.done ? drive.done : {};
+  x.fillStyle = '#F6EFD9'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#E0457B'; x.font = '800 62px "Barlow Condensed"'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('ROAD MAP', 40, 58);
+  x.fillStyle = '#5C5878'; x.font = '700 34px "Plus Jakarta Sans"'; x.textAlign = 'right'; x.fillText(drive ? `${dDone()} of ${last} days done` : 'Loading…', W - 40, 60);
+  const per = 7, top = 170, gap = 150, lx = 100, rx = W - 100;
+  const P = i => { const r = Math.floor(i / per), c = i % per, f = r % 2 ? 1 - c / (per - 1) : c / (per - 1); return [lx + (rx - lx) * f, top + r * gap]; };
+  x.strokeStyle = '#3A3550'; x.lineWidth = 36; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
+  for (let i = 0; i < last; i++) { const [px, py] = P(i); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+  x.strokeStyle = '#F6EFD9'; x.lineWidth = 3; x.setLineDash([16, 14]); x.stroke(); x.setLineDash([]);
+  const nextDay = drive ? Array.from({ length: last }, (_, i) => i + 1).find(d => !done[d]) : 0;
+  for (let i = 0; i < last; i++) {
+    const d = i + 1, [px, py] = P(i), ok = !!done[d], review = d % 7 === 0, nx = d === nextDay;
+    x.fillStyle = ok ? (review ? '#FFB020' : '#18B394') : nx ? '#FFFFFF' : '#EDE8DA'; x.strokeStyle = ok ? '#0B4F40' : nx ? '#E0457B' : '#B9B5CC'; x.lineWidth = nx ? 7 : 4;
+    x.beginPath(); x.arc(px, py, 30, 0, 7); x.fill(); x.stroke();
+    x.fillStyle = ok ? '#FFFFFF' : '#5C5878'; x.font = '800 30px "Barlow Condensed"'; x.textAlign = 'center'; x.fillText(String(d), px, py + 1);
+    if (ok) { x.strokeStyle = '#17142B'; x.lineWidth = 4; x.beginPath(); x.moveTo(px + 16, py - 26); x.lineTo(px + 16, py - 68); x.stroke(); x.fillStyle = '#E0457B'; x.beginPath(); x.moveTo(px + 18, py - 68); x.lineTo(px + 50, py - 57); x.lineTo(px + 18, py - 46); x.fill(); }
+    if (nx) { x.fillStyle = '#E0457B'; x.font = '800 24px "Plus Jakarta Sans"'; x.fillText('NEXT', px, py + 50); }
+  }
+}
+const mapG = new THREE.Group(); mapG.position.set(-RX + .2, 2.7, -3.4); mapG.rotation.y = Math.PI / 2; scene.add(mapG);
+add(rb(5, 3.6, .14, .08), M('#6B4A33'), 0, 0, 0, mapG); flat(4.7, 3.3, mapT, 0, 0, .08, 0, mapG);
+item({ id: 'map', obj: mapG, name: 'Road map', at: [-RX, 2.7, -3.4], n: [1, 0, 0], r: [0, 0, -1], d: 5.6, stand: 2.6, open: openMap });
+
+const dpT = tex(1024, 760, drawDProf);
+function drawDProf(x, W, H) {
+  x.fillStyle = '#10261F'; x.fillRect(0, 0, W, H);
+  x.textBaseline = 'middle'; x.textAlign = 'left';
+  x.fillStyle = '#18B394'; x.font = '800 62px "Barlow Condensed"'; x.fillText('DRIVE PROFILE', 44, 60);
+  if (!drive) { x.fillStyle = '#A9A3C9'; x.font = '700 36px "Plus Jakarta Sans"'; x.fillText('Loading…', 44, 200); return; }
+  if (!(drive.done || {})[7]) {
+    const n = Math.min(dDone(), 7);
+    x.fillStyle = '#FFFFFF'; x.font = '700 38px "Plus Jakarta Sans"';
+    wrap(x, 'Your profile builds as you go: Strategy, Motivation and Voice. Your first snapshot appears after Day 7.', W - 100).forEach((l, i) => x.fillText(l, 44, 170 + i * 54));
+    rr(x, 44, 400, W - 88, 44, 22, 'rgba(255,255,255,.1)'); rr(x, 44, 400, Math.max(44, (W - 88) * n / 7), 44, 22, '#18B394');
+    x.fillStyle = '#FFFFFF'; x.font = '800 44px "Barlow Condensed"'; x.fillText(`${n} of 7 days done`, 44, 500);
+    return;
+  }
+  if (!dprof) { x.fillStyle = '#A9A3C9'; x.font = '700 36px "Plus Jakarta Sans"'; x.fillText('Loading…', 44, 200); return; }
+  x.fillStyle = '#A9A3C9'; x.font = '700 30px "Plus Jakarta Sans"'; x.textAlign = 'right'; x.fillText(dprof.stage === 'full' ? 'Full report' : 'Week 1 snapshot', W - 44, 62); x.textAlign = 'left';
+  x.fillStyle = '#FFFFFF'; x.font = '700 32px "Plus Jakarta Sans"'; wrap(x, driveHead(), W - 88).slice(0, 2).forEach((l, i) => x.fillText(l, 44, 135 + i * 42));
+  const cw = (W - 88 - 40) / 3;
+  Object.entries(DIM).forEach(([k, [name, sub, c]], j) => {
+    const X = 44 + j * (cw + 20), Y = 230, v = dprof.dims[k] || {};
+    rr(x, X, Y, cw, 500, 22, 'rgba(255,255,255,.06)'); x.fillStyle = c; x.fillRect(X, Y, cw, 10);
+    x.fillStyle = '#FFFFFF'; x.font = '800 40px "Plus Jakarta Sans"'; x.fillText(name, X + 22, Y + 56);
+    x.fillStyle = '#A9A3C9'; x.font = '700 22px "Plus Jakarta Sans"'; wrap(x, sub, cw - 44).forEach((l, i) => x.fillText(l, X + 22, Y + 96 + i * 28));
+    DROWS.forEach(([key, lab], i) => {
+      const yy = Y + 170 + i * 76, val = v[key];
+      x.fillStyle = '#A9A3C9'; x.font = '700 24px "Plus Jakarta Sans"'; x.fillText(lab, X + 22, yy);
+      rr(x, X + 22, yy + 22, cw - 44, 18, 9, 'rgba(255,255,255,.1)');
+      x.textAlign = 'right';
+      if (val != null) { rr(x, X + 22, yy + 22, Math.max(18, (cw - 44) * val / 100), 18, 9, c); x.fillStyle = '#FFFFFF'; x.font = '800 30px "Barlow Condensed"'; x.fillText(String(val), X + cw - 22, yy); }
+      else { x.fillStyle = '#A9A3C9'; x.font = '700 20px "Plus Jakarta Sans"'; x.fillText('Not enough yet', X + cw - 22, yy); }
+      x.textAlign = 'left';
+    });
+    if (v.type) { x.fillStyle = '#FFFFFF'; x.font = '700 22px "Plus Jakarta Sans"'; wrap(x, v.type, cw - 44).slice(0, 3).forEach((l, i) => x.fillText(l, X + 22, Y + 410 + i * 28)); }
+  });
+}
+function driveHead() {
+  const gaps = Object.entries(dprof.dims).filter(([, v]) => v.knows != null && v.does != null).map(([k, v]) => [k, v.knows - v.does]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  return gaps.length && Math.abs(gaps[0][1]) >= 20
+    ? (gaps[0][1] > 0 ? `In ${DIM[gaps[0][0]][0]}, you know more than you do yet. That gap is the thing to work on.` : `In ${DIM[gaps[0][0]][0]}, you do more than your answers show. Your habits are ahead of your theory.`)
+    : 'What you know and what you do are close so far. Keep going to see the full picture.';
+}
+const dpG = new THREE.Group(); dpG.position.set(-RX + .2, 2.7, 3.2); dpG.rotation.y = Math.PI / 2; scene.add(dpG);
+add(rb(5, 3.8, .14, .08), M('#1B3B33'), 0, 0, 0, dpG); flat(4.75, 3.53, dpT, 0, 0, .08, 0, dpG);
+item({ id: 'dprof', obj: dpG, name: 'Drive Profile', at: [-RX, 2.7, 3.2], n: [1, 0, 0], r: [0, 0, -1], d: 5.6, stand: 2.6, open: openDProf });
+// a little parked kart between the boards, for fun
+{ const k = new THREE.Group(); k.position.set(-9.6, 0, -.1); scene.add(k);
+  add(rb(1.1, .3, 1.7, .1), M('#FF4D8D'), 0, .35, 0, k); add(rb(.8, .35, .6, .08), M('#17142B'), 0, .62, -.15, k);
+  for (const [sx, sz] of [[-.6, .55], [.6, .55], [-.6, -.55], [.6, -.55]]) add(new THREE.CylinderGeometry(.22, .22, .18, 16).rotateZ(Math.PI / 2), M('#141225'), sx, .22, sz, k); }
+
+/* ---------- English Adda: Mithu's garden (right wall) ----------
+   One potted plant per skill. It grows a stage with every level: Lv 1 a sprout, more leaves as it climbs, buds at 5,
+   flowers from 6, golden fruit at 8 (Adda Legend). The ring on the pot rim fills with the road to the next level (right
+   answers in the last 20). Mithu sits on the tallest plant. Above: a string of 28 lights = the last 4 weeks (bright =
+   15-minute goal done, dim = played a little). On the floor: a jar of glowing words, one firefly per word saved. */
+const GX0 = RX - 1.0, PZ = i => -6.2 + i * 1.35;
+add(rb(1.1, .3, 7, .06), M('#6B4A33'), GX0, .15, PZ(2));                 // low wooden bench under the pots
+add(new THREE.PlaneGeometry(2.4, 7.6).rotateX(-Math.PI / 2), M('#3E6B3A'), GX0 - .2, .02, PZ(2));   // a strip of grass
+const piles = [];
+const leafG = new THREE.SphereGeometry(.16, 10, 8).scale(1, .35, 1.9);
+EN.forEach(([k, name, col], i) => {
+  const g = new THREE.Group(); g.position.set(GX0, .3, PZ(i)); scene.add(g);
+  add(new THREE.CylinderGeometry(.38, .28, .55, 20), M('#C8693F'), 0, .27, 0, g);
+  add(new THREE.CylinderGeometry(.4, .4, .1, 20), M(col), 0, .5, 0, g);
+  add(new THREE.CylinderGeometry(.33, .33, .04, 20), M('#4A2E1F'), 0, .53, 0, g);
+  const plant = new THREE.Group(); plant.position.y = .55; g.add(plant);
+  const ring = new THREE.Group(); ring.position.y = .58; g.add(ring);
+  const labT = tex(360, 150, (x, w, h) => { const s = english && english.placed && english.skills ? english.skills[k] : null; rr(x, 2, 2, w - 4, h - 4, 20, '#FFF6E0'); x.fillStyle = col; x.fillRect(2, 2, w - 4, 12); x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#2A1F3D'; x.font = '800 40px "Plus Jakarta Sans"'; x.fillText(name, w / 2, 56); x.fillStyle = col; x.font = '800 40px "Barlow Condensed"'; x.fillText(s ? `Lv ${s.lv || 1} · ${LEVELS[(s.lv || 1) - 1]}` : 'Not planted yet', w / 2, 110); });
+  // a little wooden stake sign in front of the pot
+  const stake = new THREE.Group(); stake.position.set(-.55, 0, 0); stake.rotation.y = -Math.PI / 2; g.add(stake);
+  add(new THREE.BoxGeometry(.05, .5, .05), M('#6B4A33'), 0, .25, 0, stake);
+  flat(.7, .29, labT, 0, .62, .04, 0, stake);
+  piles.push({ k, col, g, plant, ring, labT, t0: i * 1.7 });
+  item({ id: 'b:' + k, obj: g, name, at: [GX0, 1.3, PZ(i)], n: [-1, 0, 0], r: [0, 0, 1], d: 4.4, stand: 1.6, open: () => openBook(k) });
+});
+let mithu = null;
+{ const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, 0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    mithu = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); mithu.scale.set(.9, .9, 1); mithu.visible = false; scene.add(mithu); perchMithu(); };
+  img.src = '/assets/mithu/mithu-idle.svg'; }
+function perchMithu() {
+  if (!mithu) return;
+  const top = piles.reduce((a, p) => (p.h || 0) > (a.h || 0) ? p : a, piles[0]);
+  mithu.visible = !!(english && english.placed);
+  mithu.userData.base = new THREE.Vector3(GX0 - .05, .85 + (top.h || .3) + .35, PZ(piles.indexOf(top)));
+}
+function buildBooks() {   // (name kept: it grows the plants)
+  for (const p of piles) {
+    p.plant.clear(); p.ring.clear(); p.labT.redraw();
+    const s = english && english.placed && english.skills ? english.skills[p.k] : null, lv = s ? s.lv || 1 : 0, c = new THREE.Color(p.col);
+    if (!lv) { add(new THREE.SphereGeometry(.12, 10, 8).scale(1, .5, 1), M('#5A3A24'), 0, 0, 0, p.plant); p.h = 0; continue; }
+    const H = .3 + lv * .2; p.h = H;
+    add(new THREE.CylinderGeometry(.025 + lv * .004, .04 + lv * .006, H, 8), M('#3F8F3A'), 0, H / 2, 0, p.plant);
+    const leafM = M('#4CB84A'), leafM2 = M('#3A9E3F');
+    for (let j = 0; j < lv + 1; j++) {                          // leaves spiral up the stem, one more per level
+      const y = .12 + j * (H - .15) / (lv + 1), a = j * 2.4, lf = add(leafG, j % 2 ? leafM : leafM2, Math.cos(a) * .14, y, Math.sin(a) * .14, p.plant);
+      lf.rotation.set(.5, -a, 0); lf.scale.setScalar(.8 + Math.min(lv, 6) * .07);
+    }
+    if (lv >= 5) for (let j = 0; j < lv - 3; j++) {             // buds at 5, open flowers from 6
+      const a = j * 2.1 + .5, y = H * (.65 + .3 * ((j % 3) / 2)), fl = new THREE.Group(); fl.position.set(Math.cos(a) * .2, y, Math.sin(a) * .2); p.plant.add(fl);
+      if (lv === 5) add(new THREE.SphereGeometry(.07, 10, 8), M(p.col), 0, 0, 0, fl);
+      else { for (let q = 0; q < 5; q++) { const pt = add(new THREE.SphereGeometry(.07, 8, 6).scale(1, .4, 1.6), M(p.col), Math.cos(q * 1.26) * .07, 0, Math.sin(q * 1.26) * .07, fl); pt.rotation.y = -q * 1.26; }
+        add(new THREE.SphereGeometry(.045, 8, 6), M('#FFE066', { emissive: '#FFB020', emissiveIntensity: .6 }), 0, .02, 0, fl); }
+    }
+    add(new THREE.SphereGeometry(lv >= 6 ? .12 : .08, 12, 10), M(lv >= 8 ? '#FFC93C' : p.col, { emissive: lv >= 8 ? '#FFB020' : p.col, emissiveIntensity: lv >= 8 ? 1 : .35, metalness: lv >= 8 ? .4 : 0 }), 0, H + .06, 0, p.plant);
+    if (lv >= 8) for (let j = 0; j < 3; j++) { const a = j * 2.1; add(new THREE.SphereGeometry(.09, 12, 10), M('#FFC93C', { emissive: '#FFB020', emissiveIntensity: .9, metalness: .4, roughness: .3 }), Math.cos(a) * .24, H * .55, Math.sin(a) * .24, p.plant); }
+    // progress ring on the rim: right answers in the last 20 at this level
+    const nr = s.near || { ok: 0 }, frac = lv >= 8 ? 1 : Math.min(1, (nr.ok || 0) / 20);
+    add(new THREE.TorusGeometry(.4, .025, 6, 48), M('#2A1F3D'), 0, 0, 0, p.ring).rotation.x = Math.PI / 2;
+    if (frac > 0) add(new THREE.TorusGeometry(.4, .04, 6, 48, Math.PI * 2 * frac), M(lv >= 8 ? '#FFC93C' : '#C6F432', { emissive: lv >= 8 ? '#FFB020' : '#9BD11A', emissiveIntensity: .8 }), 0, .01, 0, p.ring).rotation.x = Math.PI / 2;
+  }
+  perchMithu(); buildLights(); buildJar();
+}
+
+/* string lights: 28 bulbs in four swoops (one per week) across the wall above the garden */
+const lightsG = new THREE.Group(); scene.add(lightsG);
+const bulbs = [];
+function buildLights() {
+  lightsG.clear(); bulbs.length = 0;
+  const p = english, byDay = Object.fromEntries(((p && p.days) || []).map(d => [d.d, d.s])), X = RX - .25;
+  const z0 = -6.9, z1 = -.1, pts = [];
+  for (let j = 0; j < 28; j++) {
+    const w = Math.floor(j / 7), f = (j % 7 + .5) / 7, z = z0 + (z1 - z0) * (w + f) / 4, y = 3.9 - Math.sin(f * Math.PI) * .45;
+    pts.push(new THREE.Vector3(X, y, z));
+    let s = 0, today = false;
+    if (p && p.today) { const d = new Date(p.today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (27 - j)); s = byDay[d.toISOString().slice(0, 10)] || 0; today = j === 27; }
+    const state = s >= GOAL ? 2 : s > 0 ? 1 : 0, col = state === 2 ? '#FFD36B' : state === 1 ? '#5FD3C0' : '#4A4566';
+    const b = add(new THREE.SphereGeometry(.09, 12, 10).scale(1, 1.3, 1), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: state === 2 ? 1.6 : state === 1 ? .6 : 0, roughness: .4 }), X - .05, y - .13, z, lightsG);
+    add(new THREE.CylinderGeometry(.04, .04, .06, 8), M('#2A2450'), X - .05, y - .02, z, lightsG);
+    if (state === 2) { const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: '#FFD36B', transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(.6, .6, 1); gl.position.set(X - .1, y - .13, z); lightsG.add(gl); }
+    bulbs.push({ b, today, state });
+  }
+  // the wire, with a nail at each end of a week
+  const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, .012, 5), M('#17142B')); lightsG.add(wire);
+  const capT = tex(420, 90, (x, w, h) => { rr(x, 2, 2, w - 4, h - 4, 20, '#17142B'); x.fillStyle = '#FFD36B'; x.font = '800 40px "Barlow Condensed"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LAST 4 WEEKS', w / 2, h / 2 + 2); });
+  flat(1.2, .26, capT, X - .02, 4.35, (z0 + z1) / 2, -Math.PI / 2, lightsG);
+}
+const glowT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const lightsHit = new THREE.Mesh(new THREE.BoxGeometry(.4, 1, 7), new THREE.MeshBasicMaterial({ visible: false })); lightsHit.position.set(RX - .3, 3.7, -3.5); scene.add(lightsHit);
+item({ id: 'lights', obj: lightsHit, name: 'Last 4 weeks', at: [RX - .3, 3.6, -3.5], n: [-1, 0, 0], r: [0, 0, 1], d: 6, stand: 2.4, open: openLights });
+
+/* a glass jar of glowing words: one firefly per word saved in the Word Vault */
+const jarG = new THREE.Group(); jarG.position.set(RX - 1.3, 0, .9); scene.add(jarG);
+add(new THREE.CylinderGeometry(.42, .42, .08, 24), M('#6B4A33'), 0, .04, 0, jarG);
+const glass = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, 1.1, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#BFE9FF', transparent: true, opacity: .22, roughness: .05, side: THREE.DoubleSide, depthWrite: false })); glass.position.y = .63; jarG.add(glass);
+add(new THREE.CylinderGeometry(.43, .43, .12, 24), M('#C8693F'), 0, 1.24, 0, jarG);
+const flies = [];
+function buildJar() {
+  flies.forEach(f => jarG.remove(f.m)); flies.length = 0;
+  const n = Math.min(60, english && english.vault ? english.vault.total : 0);
+  for (let i = 0; i < n; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: i % 3 ? '#FFE680' : '#C6F432', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(.14); jarG.add(m); flies.push({ m, a: Math.random() * 7, r: .08 + Math.random() * .25, y: .2 + Math.random() * .9, s: .5 + Math.random() }); }
+  jarT.redraw();
+}
+const jarT = tex(300, 110, (x, w, h) => { const v = english && english.vault ? english.vault : { total: 0, mastered: 0 }; rr(x, 2, 2, w - 4, h - 4, 18, '#17142B'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFE680'; x.font = '800 44px "Barlow Condensed"'; x.fillText(`${v.total} word${v.total === 1 ? '' : 's'}`, w / 2, 40); x.fillStyle = '#A9A3C9'; x.font = '700 24px "Plus Jakarta Sans"'; x.fillText(v.mastered ? `${v.mastered} mastered` : 'saved in your vault', w / 2, 82); });
+flat(.75, .275, jarT, -.43, .75, 0, -Math.PI / 2, jarG);
+item({ id: 'jar', obj: jarG, name: 'Word jar', at: [RX - 1.3, .8, .9], n: [-1, 0, 0], r: [0, 0, 1], d: 3.6, stand: 1.4, open: openJar });
+
+const epT = tex(1024, 860, drawEProf);
+function drawEProf(x, W, H) {
+  x.fillStyle = '#26172E'; x.fillRect(0, 0, W, H); x.textBaseline = 'middle'; x.textAlign = 'left';
+  x.fillStyle = '#FF8FB8'; x.font = '800 62px "Barlow Condensed"'; x.fillText('ENGLISH PROFILE', 44, 60);
+  x.fillStyle = '#A9A3C9'; x.font = '700 26px "Plus Jakarta Sans"'; x.textAlign = 'right'; x.fillText('Only you can see this', W - 44, 62); x.textAlign = 'left';
+  const p = english;
+  if (!p) { x.fillStyle = '#A9A3C9'; x.font = '700 36px "Plus Jakarta Sans"'; x.fillText('Loading…', 44, 200); return; }
+  if (!p.placed) { x.fillStyle = '#FFFFFF'; x.font = '700 36px "Plus Jakarta Sans"'; wrap(x, 'Your profile starts after the 5-minute level check in English Adda. It shows your five skills, how close you are to the next level, and your games.', W - 88).forEach((l, i) => x.fillText(l, 44, 180 + i * 52)); return; }
+  const lvs = EN.map(([k]) => p.skills[k].lv || 1), overall = Math.round(lvs.reduce((a, b) => a + b, 0) / lvs.length);
+  // a big level medal on a ribbon
+  const mx = 230, my = 330;
+  x.fillStyle = '#E8407A'; x.beginPath(); x.moveTo(mx - 90, 120); x.lineTo(mx - 20, 120); x.lineTo(mx - 5, 250); x.lineTo(mx - 75, 250); x.fill();
+  x.fillStyle = '#8B5CF6'; x.beginPath(); x.moveTo(mx + 90, 120); x.lineTo(mx + 20, 120); x.lineTo(mx + 5, 250); x.lineTo(mx + 75, 250); x.fill();
+  const mg = x.createRadialGradient(mx - 40, my - 40, 10, mx, my, 150); mg.addColorStop(0, '#FFE680'); mg.addColorStop(1, '#E09A2B'); x.fillStyle = mg; x.beginPath(); x.arc(mx, my, 140, 0, 7); x.fill();
+  x.strokeStyle = '#FFF3B0'; x.lineWidth = 8; x.beginPath(); x.arc(mx, my, 118, 0, 7); x.stroke();
+  x.fillStyle = '#5A3A10'; x.textAlign = 'center'; x.font = '800 34px "Plus Jakarta Sans"'; x.fillText('LEVEL', mx, my - 62); x.font = '800 130px "Barlow Condensed"'; x.fillText(String(overall), mx, my + 14);
+  x.fillStyle = '#FFFFFF'; x.font = '800 46px "Barlow Condensed"'; x.fillText(LEVELS[overall - 1].toUpperCase(), mx, my + 190);
+  // stats as plain lines with icons
+  const sx = 450, rows = [['🔥', p.streak, 'day streak'], ['🎯', p.goalDays, 'goal days'], ['⏱️', Math.round((p.secs || 0) / 60), 'minutes played'], ['🎮', Object.values(p.games || {}).reduce((a, g) => a + g.rounds, 0), 'rounds'], ['⭐', nf(p.points), 'Adda points'], ['🫙', p.vault ? p.vault.total : 0, 'words saved']];
+  x.textAlign = 'left';
+  rows.forEach(([ic, v, l], i) => { const y = 150 + i * 58; x.font = '40px serif'; x.fillText(ic, sx, y); x.fillStyle = '#FFFFFF'; x.font = '800 46px "Barlow Condensed"'; x.fillText(String(v), sx + 64, y); const vw = x.measureText(String(v)).width; x.fillStyle = '#C9B8D8'; x.font = '700 28px "Plus Jakarta Sans"'; x.fillText(l, sx + 76 + vw, y + 2); x.fillStyle = '#FFFFFF'; });
+  // high scores, arcade style
+  x.fillStyle = '#FFD36B'; x.font = '800 40px "Barlow Condensed"'; x.fillText('HIGH SCORES', 44, 620);
+  const played = EGAMES.filter(g => p.games && p.games[g[0]]).sort((a, b) => (p.games[b[0]].chill || 0) - (p.games[a[0]].chill || 0));
+  if (!played.length) { x.fillStyle = '#C9B8D8'; x.font = '700 26px "Plus Jakarta Sans"'; x.fillText('Play a game and your best score lands here.', 44, 670); }
+  played.slice(0, 6).forEach((g, i) => { const col = i % 2, row = Math.floor(i / 2), X = 44 + col * 480, y = 672 + row * 56, v = p.games[g[0]];
+    x.fillStyle = '#FFFFFF'; x.font = '700 28px "Plus Jakarta Sans"'; x.fillText(g[3] + ' ' + g[1], X, y); const nw = x.measureText(g[3] + ' ' + g[1]).width;
+    x.fillStyle = 'rgba(255,255,255,.25)'; for (let d = X + nw + 12; d < X + 330; d += 12) x.fillRect(d, y + 4, 4, 4);
+    x.textAlign = 'right'; x.fillStyle = '#FFD36B'; x.font = '800 34px "Barlow Condensed"'; x.fillText(nf(v.chill || 0), X + 440, y); x.textAlign = 'left'; });
+}
+const epG = new THREE.Group(); epG.position.set(RX - .2, 2.7, 3.2); epG.rotation.y = -Math.PI / 2; scene.add(epG);
+add(rb(5, 4.2, .14, .08), M('#3A2445'), 0, 0, 0, epG); flat(4.75, 3.99, epT, 0, 0, .08, 0, epG);
+item({ id: 'eprof', obj: epG, name: 'English Profile', at: [RX, 2.7, 3.2], n: [-1, 0, 0], r: [0, 0, 1], d: 5.8, stand: 2.6, open: openEProf });
+
+/* ---------- you ---------- */
+const me = buildAvatar(AV, { shadow: true }); me.g.position.set(0, 0, 3.2); me.g.rotation.y = Math.PI; scene.add(me.g);
+
+/* ================= cards: the same content as the 2D profile ================= */
+let cur = null;
+function card(html, c) { $('card-b').innerHTML = html; $('card').style.setProperty('--c', c || '#C6F432'); $('card').classList.add('on'); $('card').scrollTop = 0; $('hint').classList.add('off'); }
+function closeCard() { $('card').classList.remove('on'); cur = null; canvas.focus({ preventScroll: true }); }
+$('card-x').onclick = closeCard;
+$('card-b').addEventListener('click', e => { const b = e.target.closest('[data-walk]'); if (b) { e.preventDefault(); goItem(b.dataset.walk); } });
+const plates = (best, c) => { const n = best <= 0 ? 0 : Math.min(5, Math.ceil(best / 20)), hs = [40, 34, 29, 24, 20]; const side = Array.from({ length: n }, (_, j) => `<i style="height:${hs[j]}px"></i>`); return `<div class="bb" style="--c:${c}">${side.slice().reverse().join('')}<em></em>${side.join('')}</div>`; };
+const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+function openScan() {
+  const total = BG.reduce((a, k) => a + st(k[0]).vol, 0), today = BG.reduce((a, k) => a + (st(k[0]).today || 0), 0), tr = BG.filter(k => st(k[0]).vol > 0);
+  let calls = '';
+  if (tr.length) {
+    const strong = tr.reduce((a, k) => st(k[0]).vol > st(a[0]).vol ? k : a, tr[0]), weak = BG.reduce((a, k) => st(k[0]).vol < st(a[0]).vol ? k : a, BG[0]);
+    calls = `<div class="two"><button class="call press" style="--c:${strong[2]}" data-walk="m:${strong[0]}"><small>💪 Strongest</small><b>${strong[1]}</b><span>${nf(st(strong[0]).vol)} kg · ${TIERS[tierIx(st(strong[0]).vol)]}</span></button>
+      <button class="call press" style="--c:${weak[2]}" data-walk="m:${weak[0]}"><small>🦵 Don’t skip brain day</small><b>${weak[1]}</b><span>${st(weak[0]).vol ? nf(st(weak[0]).vol) + ' kg. Needs work' : 'Not trained yet'}</span></button></div>`;
+  }
+  card(`<div class="k">BRAIN GYM</div><h2>Brain scan</h2>
+    <div class="big"><b>${nf(total)}</b><span>kg total lifted${today ? ` · +${nf(today)} today` : ''}</span></div>
+    <p>${tr.length ? `${tr.length} of 8 muscles trained. Every workout adds weight and grows a slice. A full slice is ${nf(FULL_KG)} kg.` : 'Your brain is ready. Finish a workout to grow your first muscle.'}</p>
+    ${bg ? `<p><b>${nf(bg.points)}</b> Brain Gym points · <b>${nf(bg.plays)}</b> rounds${bg.streak ? ` · streak <b>${bg.streak}</b> 🔥` : ''}</p>` : ''}
+    ${calls}<h3>All 8 muscles</h3><p>Tap one to walk to its trophy.</p>
+    <div class="list">${BG.map(k => { const s = st(k[0]); return `<button class="li press" data-walk="m:${k[0]}"><i class="d" style="background:${k[2]}"></i><span>${k[1]}<br>${tierTag(s.vol)}</span><b>${nf(s.vol)} kg<br><small>best ${s.best} kg</small></b></button>`; }).join('')}</div>
+    <button class="go press" onclick="location.href='hall.html'">⚡ Train in the Brain Gym hall</button>`);
+}
+function openMuscle(k) {
+  const K = BG.find(x => x[0] === k), s = st(k), ti = tierIx(s.vol), nextAt = TIER_AT[ti + 1], from = TIER_AT[ti];
+  const prog = ti >= 4 ? 100 : (s.vol - from) / (nextAt - from) * 100;
+  const games = bg && bg.games ? bg.games.filter(g => g.skill === k) : [];
+  const open = games.filter(g => !g.locked), best = open.slice().sort((a, b) => a.pct - b.pct)[0], soon = games.length ? Math.min(...games.map(g => g.days)) : 0;
+  const msg = ti === 0 ? 'Finish one workout to become a <b>Rookie</b>.' : ti >= 4 ? (s.vol >= FULL_KG ? 'Full size. Legend status!' : `${nf(FULL_KG - s.vol)} kg more for a full-size muscle.`) : `${nf(nextAt - s.vol)} kg more to reach <b>${TIERS[ti + 1]}</b>.`;
+  card(`<div class="k">BRAIN GYM MUSCLE</div><h2>${K[1]}</h2>${tierTag(s.vol)}
+    <div class="big"><b>${nf(s.vol)}</b><span>kg total lifted${s.today ? ` · +${nf(s.today)} today` : ''}</span></div>
+    <div class="bar"><i style="width:${prog}%"></i></div><p>${msg}</p>
+    <div class="plates">${plates(s.best, K[2])}<div class="pb"><b>${s.best} kg</b><span>personal best</span></div></div>
+    <p>${K[3]}${s.best >= 100 ? ' You maxed your personal best. Now build volume!' : ''}</p>
+    ${games.length ? `<h3>Trained by</h3><div class="chips">${games.map(g => g.locked ? `<span class="chip lk">🔒 ${esc(g.name)} · in ${plural(g.days, 'workout day')}</span>` : `<a class="chip press" href="hall.html?back=${encodeURIComponent(g.id)}">${esc(g.name)}${g.plays ? ` · best ${g.best}` : ''}</a>`).join('')}</div>` : ''}
+    ${best ? `<button class="go press" onclick="location.href='hall.html?back=${encodeURIComponent(best.id)}'">Train with ${esc(best.name)}</button>` : games.length ? `<button class="go" disabled>🔒 Unlocks in ${plural(soon, 'workout day')}</button>` : `<button class="go press" onclick="location.href='hall.html'">⚡ Go to the Brain Gym hall</button>`}
+    <button class="ghost press" data-walk="scan">← Brain scan</button>`, K[2]);
+}
+function openMap() {
+  const last = drive ? drive.lastBuilt : 28, done = drive && drive.done ? drive.done : {}, next = Array.from({ length: last }, (_, i) => i + 1).find(d => !done[d]);
+  card(`<div class="k">DRIVE SCHOOL</div><h2>Road map</h2><p>Every stop is one day of Turbo’s course. A flag means you finished it. Gold stops are review days.</p>
+    ${drive ? `<div class="stats"><div><b>${dDone()}/${last}</b><span>days done</span></div><div><b>${nf(drive.points)}</b><span>Drive points</span></div><div><b>${drive.streak || 0}</b><span>day streak</span></div></div>
+      <p>${next ? `Next up: <b>Day ${next}</b>.` : 'You finished every day built so far!'}</p>` : '<p>Couldn’t load your Drive School progress. Check your internet.</p>'}
+    <button class="go press" onclick="location.href='track.html'">🏁 Go to the track</button><button class="ghost press" data-walk="dprof">Drive Profile →</button>`, '#18B394');
+}
+function openDProf() {
+  const c = '#18B394';
+  if (!drive) { card('<div class="k">DRIVE SCHOOL</div><h2>Drive Profile</h2><p>Loading… If this stays, check your internet.</p>', c); return; }
+  if (!(drive.done || {})[7]) {
+    const n = Math.min(dDone(), 7);
+    card(`<div class="k">DRIVE SCHOOL</div><h2>Drive Profile</h2><p>Your profile builds as you go: Strategy, Motivation and Voice. Your first snapshot appears after Day 7.</p>
+      <div class="bar"><i style="width:${n / 7 * 100}%"></i></div><p><b>${n} of 7 days done</b></p><button class="go press" onclick="location.href='track.html'">🏁 Go to the track</button>`, c);
+    return;
+  }
+  if (!dprof) { card('<div class="k">DRIVE SCHOOL</div><h2>Drive Profile</h2><p>Loading your Drive Profile…</p>', c); return; }
+  const bar = (v, col) => v == null ? '<span class="m"></span><b style="font-size:12px;color:var(--mute)">Not enough yet</b>' : `<span class="m"><i style="width:${v}%;background:${col}"></i></span><b>${v}</b>`;
+  card(`<div class="k">DRIVE SCHOOL · ${dprof.stage === 'full' ? 'FULL REPORT' : 'WEEK 1 SNAPSHOT'}</div><h2>Your Drive Profile</h2><p><b>${driveHead()}</b></p>
+    <p>Early signal from ${plural(dprof.daysDone, 'day')}. Your stands are never scored, for quality or for side.</p>
+    ${Object.entries(DIM).map(([k, [name, sub, col]]) => { const v = dprof.dims[k] || {}; return `<div class="dim" style="--c:${col}"><div class="h"><b>${name}</b><span>${sub}</span></div>${DROWS.map(([key, lab, hint]) => `<div class="drow"><span title="${esc(hint)}">${lab}</span>${bar(v[key], col)}</div>`).join('')}${v.type ? `<div class="type">${esc(v.type)}</div>` : ''}</div>`; }).join('')}
+    ${DROWS.map(([, lab, hint]) => `<p><b>${lab}:</b> ${hint}.</p>`).join('')}
+    <button class="ghost press" data-walk="map">← Road map</button>`, c);
+}
+function openBook(k) {
+  const E = EN.find(e => e[0] === k), c = E[2], p = english;
+  if (!p || !p.placed) { card(`<div class="k">ENGLISH ADDA</div><h2>${E[1]}</h2><p>Do the 5-minute level check in English Adda and your books show up here.</p><button class="go press" onclick="location.href='adda.html'">🦜 Go to English Adda</button>`, c); return; }
+  const x = p.skills[k], lv = x.lv || 1, nr = x.near || { n: 0, ok: 0, days: 0 }, acc = pct(x.ok, x.n);
+  let next;
+  if (lv >= 8) next = '<p>Top level. Nothing left to unlock here!</p>';
+  else {
+    const msg = nr.n < 20 ? `Answer ${plural(20 - nr.n, 'more question')} at this level, then get 16 of your last 20 right.` : nr.ok >= 16 ? (nr.days < 2 ? 'Almost there! Play this skill on one more day to level up.' : 'Ready: your next round can level you up.') : `Get ${16 - nr.ok} more right in your last 20 to level up.`;
+    next = `<h3>Road to Lv ${lv + 1}</h3><div class="bar"><i style="width:${nr.ok / 20 * 100}%"></i></div><p><b>${nr.ok}/20</b> right · ${msg}</p>`;
+  }
+  const games = EGAMES.filter(g => g[2] === k);
+  card(`<div class="k">ENGLISH ADDA · ONLY YOU SEE THIS</div><h2>${E[1]}</h2>
+    <div class="big"><b>Lv ${lv}</b><span>${LEVELS[lv - 1]}</span></div>
+    <div class="lvbars">${Array.from({ length: 8 }, (_, i) => `<i${i < lv ? ' class="on"' : ''}></i>`).join('')}</div>
+    <p>${acc == null ? 'No answers yet.' : `${acc}% right over ${nf(x.n)} answers.`}${x.start && lv > x.start ? ` <b>▲ ${lv - x.start}</b> since your level check.` : ''}</p>
+    <p>Your plant grows a stage with every level: leaves first, buds at Lv 5, flowers from Lv 6, golden fruit at Lv 8. The ring on the pot fills as you get answers right.</p>
+    ${next}<p>To level up a skill: 16 of your last 20 answers right at your level, on 2 different days. Levels never go down.</p>
+    <h3>Games for this skill</h3><div class="list">${games.map(g => { const v = p.games && p.games[g[0]]; return `<a class="li press" href="adda.html?back=${g[0]}"><span>${g[3]} ${g[1]}<br><small>${v ? plural(v.rounds, 'round') + (v.items ? ` · ${pct(v.correct, v.items)}% right` : '') : 'Not played yet'}</small></span><b>${v ? 'Best ' + nf(v.chill || 0) : 'Play →'}</b></a>`; }).join('')}</div>
+    <button class="ghost press" data-walk="eprof">English Profile →</button>`, c);
+}
+function calHtml(p) {
+  const byDay = Object.fromEntries((p.days || []).map(d => [d.d, d.s])), wk = [];
+  for (let w = 0; w < 4; w++) {
+    let cells = '';
+    for (let j = 0; j < 7; j++) { const i = 27 - (w * 7 + j), d = new Date(p.today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - i); const s = byDay[d.toISOString().slice(0, 10)] || 0;
+      cells += `<i class="${s >= GOAL ? 'goal' : s > 0 ? 'some' : ''}${i ? '' : ' today'}" title="${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: ${s >= GOAL ? 'goal done' : s > 0 ? Math.max(1, Math.round(s / 60)) + ' min' : 'not played'}"></i>`; }
+    wk.push(`<div class="wk"><small>${w === 3 ? 'This week' : 3 - w + ' week' + (3 - w === 1 ? '' : 's') + ' ago'}</small>${cells}</div>`);
+  }
+  return `<div class="cal">${wk.join('')}</div>`;
+}
+function openLights() {
+  const p = english, c = '#FFD36B';
+  if (!p || !p.placed) { card(`<div class="k">ENGLISH ADDA</div><h2>Last 4 weeks</h2><p>Play English Adda and these lights start to glow, one for each day.</p><button class="go press" onclick="location.href='adda.html'">🦜 Go to English Adda</button>`, c); return; }
+  const byDay = Object.fromEntries((p.days || []).map(d => [d.d, d.s])); let goal = 0, some = 0;
+  for (let i = 0; i < 28; i++) { const d = new Date(p.today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - i); const s = byDay[d.toISOString().slice(0, 10)] || 0; if (s >= GOAL) goal++; else if (s > 0) some++; }
+  card(`<div class="k">ENGLISH ADDA</div><h2>Last 4 weeks</h2><p>Each light is one day. Bright = 15-minute goal done. Dim = played a little.</p>${calHtml(p)}
+    <div class="stats"><div><b>${goal}</b><span>bright days</span></div><div><b>${some}</b><span>dim days</span></div><div><b>🔥 ${p.streak}</b><span>day streak</span></div></div>
+    <p>Your streak counts goal days. Miss one day and it’s forgiven once a week.</p>
+    <button class="go press" onclick="location.href='adda.html'">🦜 Light up today</button>`, c);
+}
+function openJar() {
+  const p = english, c = '#FFE680', v = p && p.vault ? p.vault : { total: 0, mastered: 0 };
+  card(`<div class="k">ENGLISH ADDA</div><h2>Word jar</h2><p>Every word you save in the Word Vault is a firefly in this jar.</p>
+    <div class="big"><b>${v.total}</b><span>word${v.total === 1 ? '' : 's'} saved${v.mastered ? ` · ${v.mastered} mastered` : ''}</span></div>
+    <p>${v.total ? 'Practise them in the Word Vault so they stick.' : 'Missed a real word in Real or Fake? Save it, and it flies in here.'}</p>
+    <button class="go press" onclick="location.href='adda.html?back=vault'">🔐 Open the Word Vault</button>`, c);
+}
+function openEProf() {
+  const p = english, c = '#FF8FB8';
+  if (!p) { card('<div class="k">ENGLISH ADDA</div><h2>English Profile</h2><p>Couldn’t load your English Profile. Check your internet.</p>', c); return; }
+  if (!p.placed) { card(`<div class="k">ENGLISH ADDA</div><h2>English Profile</h2><p>Your profile starts after the 5-minute level check in English Adda. It shows your five skills, how close you are to the next level, and your games.</p><button class="go press" onclick="location.href='adda.html'">🦜 Go to English Adda</button>`, c); return; }
+  const lvs = EN.map(([k]) => p.skills[k].lv || 1), overall = Math.round(lvs.reduce((a, b) => a + b, 0) / lvs.length), hi = Math.max(...lvs), lo = Math.min(...lvs);
+  const names = v => EN.filter(([k]) => (p.skills[k].lv || 1) === v).map(e => e[1]), list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const line = hi === lo ? 'Your five skills are level with each other. Keep going and watch them climb.' : `Strongest: <b>${list(names(hi))}</b>. Building: <b>${list(names(lo))}</b>. Today’s games give more time to the skills you’re building.`;
+  const played = EGAMES.filter(g => p.games && p.games[g[0]]);
+  card(`<div class="k">ENGLISH ADDA · ONLY YOU SEE THIS</div><h2>Your English Profile</h2>
+    <div class="big"><b>Level ${overall}</b><span>${LEVELS[overall - 1]}</span></div><p>${line}</p>
+    <div class="stats"><div><b>🔥 ${p.streak}</b><span>day streak</span></div><div><b>${p.goalDays}</b><span>goal days</span></div><div><b>${Math.round((p.secs || 0) / 60)}</b><span>minutes</span></div>
+      <div><b>${Object.values(p.games || {}).reduce((a, g) => a + g.rounds, 0)}</b><span>rounds</span></div><div><b>${nf(p.points)}</b><span>Adda points</span></div><div><b>${p.vault ? p.vault.total : 0}</b><span>words saved${p.vault && p.vault.mastered ? ` · ${p.vault.mastered} mastered` : ''}</span></div></div>
+    <h3>Your skills</h3><div class="list">${EN.map(([k, n, col]) => `<button class="li press" data-walk="b:${k}"><i class="d" style="background:${col}"></i><span>${n}<br><small>${LEVELS[(p.skills[k].lv || 1) - 1]}</small></span><b>Lv ${p.skills[k].lv || 1}</b></button>`).join('')}</div>
+    <h3>Last 4 weeks</h3><p>Each light is one day. Bright = 15-minute goal done. Dim = played a little.</p>${calHtml(p)}
+    <h3>Your games</h3>${played.length ? `<div class="list">${played.map(g => { const v = p.games[g[0]]; return `<a class="li press" href="adda.html?back=${g[0]}"><span>${g[3]} ${g[1]}<br><small>${plural(v.rounds, 'round')}${v.items ? ` · ${pct(v.correct, v.items)}% right` : ''}</small></span><b>Best ${nf(v.chill || 0)}${v.rush ? `<br><small>Rush ${nf(v.rush)}</small>` : ''}</b></a>`; }).join('')}</div>` : '<p>Play a game in English Adda and it shows here with your best score.</p>'}
+    ${p.ups && p.ups.length ? `<h3>Level-ups</h3><div class="list">${p.ups.map(u => { const s = EN.find(e => e[0] === u.skill) || EN[0]; return `<div class="li"><i class="d" style="background:${s[2]}"></i><span>${s[1]} reached Lv ${u.to} · ${LEVELS[u.to - 1]}</span><small>${new Date(u.d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</small></div>`; }).join('')}</div>` : ''}
+    <button class="go press" onclick="location.href='adda.html'">🦜 Go to English Adda</button>`, c);
+}
+
+/* ================= walking ================= */
+const keys = {}, pos = me.g.position, B = { x0: -RX + 1.1, x1: RX - 1.1, z0: -4.45, z1: RZ - .8 };
+const clampP = v => { v.x = Math.max(B.x0, Math.min(v.z < 1.6 ? RX - 2.1 : B.x1, v.x)); v.z = Math.max(B.z0, Math.min(B.z1, v.z)); return v; };   // the garden and jar stand along the right wall
+let goal = null, onArrive = null, yaw = 0, walkT = 0;
+function walkTo(v, cb) { goal = clampP(v.clone().setY(0)); onArrive = cb || null; }
+function goItem(id) {
+  const it = items.find(i => i.id === id); if (!it) return;
+  $('card').classList.remove('on'); cur = null;
+  walkTo(it.spot.clone().addScaledVector(it.r, it.d < 5 ? -2.3 : -1.6), () => { me.g.rotation.y = Math.atan2(-it.n.x, -it.n.z); cur = it; it.open(); });
+}
+document.querySelectorAll('.jump button').forEach(b => b.onclick = () => goItem(b.dataset.go));
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('.card, .top')) { if (e.key === 'Escape') closeCard(); return; }
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); goal = null; onArrive = null; if ($('card').classList.contains('on')) closeCard(); }
+  if ((k === 'e' || k === 'enter') && nearIt && !$('card').classList.contains('on')) goItem(nearIt.id);
+  if (k === 'escape') { if ($('card').classList.contains('on')) closeCard(); else $('b-back').click(); }
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), objs = items.map(i => i.obj);
+const itemOf = o => items.find(i => { let p = o; while (p) { if (p === i.obj) return true; p = p.parent; } return false; });
+let down = null;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); down = { x: e.clientX, yaw, drag: false }; });
+canvas.addEventListener('pointermove', e => {
+  if (!down) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); canvas.style.cursor = ray.intersectObjects(objs, true).length ? 'pointer' : ''; return; }
+  const dx = e.clientX - down.x; if (!down.drag && Math.abs(dx) > 8) down.drag = true;
+  if (down.drag && !cur) yaw = down.yaw - dx * .006;
+});
+canvas.addEventListener('pointerup', e => {
+  const d = down; down = null; if (!d || d.drag) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(objs, true)[0], it = hit && itemOf(hit.object);
+  if (it) { goItem(it.id); return; }
+  if ($('card').classList.contains('on')) { closeCard(); return; }
+  const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(ground, pt)) { clampP(pt); walkTo(pt); ripple.position.set(pt.x, .03, pt.z); ripple.visible = true; rippleT = 0; $('hint').classList.add('off'); }
+});
+canvas.addEventListener('pointercancel', () => { down = null; });
+const ripple = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#C6F432', transparent: true, depthWrite: false })); ripple.visible = false; scene.add(ripple); let rippleT = 0;
+
+/* the nearest thing gets a label ("E to read" / "Tap to read") */
+let nearIt = null;
+$('near').onclick = () => { if (nearIt) goItem(nearIt.id); };
+const tmp = new THREE.Vector3();
+function updNear() {
+  let best = null, bd = 2.2;
+  for (const it of items) { const d = Math.hypot(pos.x - it.spot.x, pos.z - it.spot.z) - (it.stand > 2 ? 1 : 0); if (d < bd) { bd = d; best = it; } }
+  nearIt = best;
+  const el = $('near'), show = !!best && !$('card').classList.contains('on') && !goal;
+  el.classList.toggle('on', show);
+  if (show) {
+    const html = `${esc(best.name)}<small>${coarse ? 'Tap to read' : 'Press E or click to read'}</small>`; if (el.innerHTML !== html) el.innerHTML = html;
+    tmp.copy(best.at).add(new THREE.Vector3(0, best.id.startsWith('m:') ? 1.1 : best.id.startsWith('b:') ? 1.2 : best.id === 'lights' ? .6 : best.id === 'jar' ? .7 : 2.2, 0)).project(camera);
+    el.style.left = (tmp.x * .5 + .5) * innerWidth + 'px'; el.style.top = (-tmp.y * .5 + .5) * innerHeight + 'px';
+  }
+}
+
+/* ================= camera + loop ================= */
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = portrait() ? 70 : 55; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const camP = new THREE.Vector3(0, 7, 15), camL = new THREE.Vector3(0, 2, 0), clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  let mx = 0, mz = 0;
+  if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a || keys.arrowleft) mx -= 1; if (keys.d || keys.arrowright) mx += 1;
+  let moving = false;
+  if (mx || mz) {
+    // forward = away from the camera; A/D strafe
+    const l = Math.hypot(mx, mz), fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const vx = (fx * -mz + rx * mx) / l, vz = (fz * -mz + rz * mx) / l;
+    pos.x += vx * 4 * dt; pos.z += vz * 4 * dt; clampP(pos); me.g.rotation.y = Math.atan2(vx, vz); moving = true;
+    $('hint').classList.add('off');
+  } else if (goal) {
+    const dx = goal.x - pos.x, dz = goal.z - pos.z, d = Math.hypot(dx, dz);
+    if (d < .06) { pos.x = goal.x; pos.z = goal.z; goal = null; const cb = onArrive; onArrive = null; if (cb) cb(); }
+    else { const s = Math.min(d, 4.6 * dt); pos.x += dx / d * s; pos.z += dz / d * s; me.g.rotation.y = Math.atan2(dx, dz); moving = true; }
+  }
+  walkT += moving ? dt * 9 : 0;
+  const sw = moving && !reduced ? Math.sin(walkT) * .6 : 0;
+  me.legs[0].rotation.x = sw; me.legs[1].rotation.x = -sw; me.arms[0].rotation.x = -sw * .7; me.arms[1].rotation.x = sw * .7;
+  if (!moving && !reduced) me.torso.scale.y = 1 + Math.sin(t * 2) * .012;
+  // camera: behind you while you walk; in front of the thing while its card is open (on laptops the thing sits left of the card)
+  let P, L;
+  if (cur) {
+    const P0 = portrait(), side = P0 ? 0 : 1.7;
+    L = cur.at.clone().addScaledVector(cur.r, side);
+    P = cur.at.clone().addScaledVector(cur.n, cur.d * (P0 ? 1.35 : 1)).addScaledVector(cur.r, side).add(new THREE.Vector3(0, cur.d < 5 ? 1.3 : .6, 0));
+    if (P0) L.y -= cur.d * .28;   // phones: the card is at the bottom, so show the thing in the top half
+  } else {
+    const D = portrait() ? 8 : 6.4, Hh = portrait() ? 4.6 : 3.8;
+    P = new THREE.Vector3(pos.x + Math.sin(yaw) * D, Hh, pos.z + Math.cos(yaw) * D);
+    L = new THREE.Vector3(pos.x - Math.sin(yaw) * 3, 1.7, pos.z - Math.cos(yaw) * 3);
+  }
+  P.x = Math.max(-RX + .4, Math.min(RX - .4, P.x)); P.z = Math.max(-RZ + .4, P.z);
+  const k = reduced ? 1 : 1 - Math.exp(-dt * 4);
+  camP.lerp(P, k); camL.lerp(L, k); camera.position.copy(camP); camera.lookAt(camL);
+  stands.forEach((s, i) => { s.cup.children.forEach(c => { if (c.userData.spin) c.rotation.y = t * 1.5; }); if (s.t >= 3 && !reduced) s.cup.rotation.y = Math.sin(t * 1.2 + i) * .2; });
+  piles.forEach(p => { if (!reduced) p.plant.rotation.z = Math.sin(t * 1.1 + p.t0) * .035; });
+  if (mithu && mithu.userData.base) { mithu.position.copy(mithu.userData.base); if (!reduced) mithu.position.y += Math.abs(Math.sin(t * 2.2)) * .06; }
+  flies.forEach(f => { const a = f.a + (reduced ? 0 : t * f.s); f.m.position.set(Math.cos(a) * f.r, f.y + (reduced ? 0 : Math.sin(t * 2 + f.a) * .06), Math.sin(a) * f.r); f.m.material.opacity = reduced ? 1 : .6 + Math.sin(t * 4 + f.a * 3) * .4; });
+  bulbs.forEach(b => { if (b.today && !reduced) b.b.material.emissiveIntensity = (b.state === 2 ? 1.6 : b.state === 1 ? .6 : .3) * (.6 + Math.abs(Math.sin(t * 2.5)) * .6); });
+  if (ripple.visible) { rippleT += dt; ripple.scale.setScalar(1 + rippleT * 2); ripple.material.opacity = Math.max(0, 1 - rippleT * 2); if (rippleT > .5) ripple.visible = false; }
+  updNear();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+document.fonts.ready.then(async () => {
+  signs.forEach(s => s.redraw()); buildTrophies(); buildBooks(); scanT.redraw(); mapT.redraw(); dpT.redraw(); epT.redraw();
+  $('who-s').textContent = bg ? `${nf(bg.points)} Brain Gym points` + (bg.streak ? ` · ${bg.streak} day streak 🔥` : '') : '';
+  await ready;
+  mapT.redraw(); dpT.redraw(); epT.redraw(); buildBooks();
+  if (cur) cur.open();   // refresh an open card with the loaded numbers
+});
+requestAnimationFrame(frame);
+setTimeout(() => { $('load').classList.add('off'); canvas.focus({ preventScroll: true }); }, 400);
+setTimeout(() => $('hint').classList.add('off'), 12000);
+window.__room = { goItem, items, closeCard, me: () => me, keys };
+</script>
+</body>
+</html>

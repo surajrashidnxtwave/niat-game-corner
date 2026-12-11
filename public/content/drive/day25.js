@@ -15,7 +15,7 @@ window.DRIVE_LESSONS[25] = { screens: [
     lines:['In Python, 7 / 2 gives 3.5, but 7 // 2 gives 3.','In binary, every even number ends in 0.','In Python, {\'a\': 1, \'a\': 2} becomes {\'a\': 2}.'],
     guide:'Start with “because…”. A guess still counts.' },
   { type:'info', kicker:'Compare', title:'One way to say why', visual:['💡', '🔗'],
-    pairLabel:'Fact',
+    pairLabel:'Fact', pairRight:'Why it’s true',
     pairs:[['In Python, 7 / 2 gives 3.5, but 7 // 2 gives 3.','/ is normal division, so it keeps the decimal. // is floor division: how many whole times 2 fits in 7. So the .5 is dropped.'],
            ['In binary, every even number ends in 0.','Every place except the last is worth 2, 4, 8 and so on, all even. Only the last place is worth 1. So the number is odd only if the last bit is 1.'],
            ['In Python, {\'a\': 1, \'a\': 2} becomes {\'a\': 2}.','Each key must point to one value, or lookup wouldn’t work. When the same key comes again, the later value replaces the earlier one.']],

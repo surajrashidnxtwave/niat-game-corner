@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="bridge.js"></script><!-- demo accounts only: the real leaderboard of the batch -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Game Corner — Leaderboard stadium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+/* The leaderboard as a stadium (3D world, demo accounts): the top 3 stand on a podium, everyone else is on the big screen
+   behind them, your own row lit up. Same numbers as the 2D leaderboard (/api/leaderboard, Brain Gym or Drive School). */
+@view-transition { navigation: auto; }
+:root { --lime:#C6F432; --pink:#FF4D8D; --violet:#6C5CFF; --txt:#F3F1FF; --mute:#A9A3C9; --line:rgba(255,255,255,.1); --glass:rgba(17,14,33,.82); --ease-out:cubic-bezier(.23,1,.32,1); }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; overflow:hidden; background:#07060F; color:var(--txt); font-family:'Plus Jakarta Sans', system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
+.press { transition:transform 160ms var(--ease-out), background-color 150ms ease; }
+.press:active { transform:scale(.96); }
+canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+.top { position:fixed; left:0; right:0; top:0; display:flex; align-items:center; gap:10px; padding:max(12px, env(safe-area-inset-top)) 14px 0; pointer-events:none; z-index:3; }
+.top > * { pointer-events:auto; }
+.pill { height:40px; padding:0 15px; border-radius:20px; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); display:inline-flex; align-items:center; gap:7px; font-size:14px; font-weight:800; }
+.tabs { margin:0 auto; display:flex; gap:4px; padding:4px; border-radius:22px; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); }
+.tabs button { height:34px; padding:0 15px; border-radius:17px; font-size:14px; font-weight:800; color:var(--mute); }
+.tabs button[aria-pressed="true"] { background:var(--lime); color:#141A02; }
+.me { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); translate:-50% 0; z-index:3; display:flex; align-items:center; gap:14px; padding:10px 10px 10px 18px; border-radius:22px; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px); white-space:nowrap; box-shadow:0 14px 40px rgba(0,0,0,.45); }
+.me .rk { font:800 34px/1 'Barlow Condensed'; color:var(--lime); }
+.me .t b { display:block; font-size:15px; } .me .t small { display:block; color:var(--mute); font-size:12.5px; font-weight:600; margin-top:2px; }
+.me .go { height:40px; padding:0 14px; border-radius:20px; background:var(--lime); color:#141A02; font-weight:800; font-size:13.5px; }
+.scroll { position:fixed; right:max(16px, env(safe-area-inset-right)); top:50%; translate:0 -50%; z-index:3; display:flex; flex-direction:column; gap:8px; }
+.scroll button { width:46px; height:46px; border-radius:50%; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); font-size:18px; font-weight:800; }
+.scroll button:disabled { opacity:.35; cursor:default; }
+/* phones: the full list is a readable sheet under the podium (a 3D screen would be too small to read) */
+.sheet { display:none; }
+@media (max-width:520px) { .lg { display:none; } .tabs button { padding:0 13px; } }
+@media (max-aspect-ratio:1/1) {
+  .scroll { display:none; }
+  .me { left:12px; right:12px; translate:none; bottom:calc(44dvh + 10px); padding:8px 8px 8px 14px; }
+  .me .rk { font-size:28px; }
+  .sheet { display:block; position:fixed; left:0; right:0; bottom:0; height:44dvh; z-index:3; overflow-y:auto; padding:10px 12px max(12px, env(safe-area-inset-bottom)); background:rgba(12,10,26,.94); border-top:1px solid var(--line); border-radius:22px 22px 0 0; }
+}
+.row { display:flex; align-items:center; gap:12px; height:46px; padding:0 12px; border-radius:14px; font-weight:700; font-size:15px; }
+.row:nth-child(odd) { background:rgba(255,255,255,.04); }
+.row .n { width:34px; font:800 20px 'Barlow Condensed'; color:var(--mute); }
+.row .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row .p { font:800 18px 'Barlow Condensed'; color:#FFD23F; }
+.row.you { background:var(--lime) !important; color:#141A02; } .row.you .n, .row.you .p { color:#141A02; }
+.empty { text-align:center; color:var(--mute); font-weight:600; padding:20px; }
+#load { position:fixed; inset:0; z-index:9; display:grid; place-items:center; background:#07060F; font:800 26px 'Barlow Condensed'; letter-spacing:.06em; color:var(--lime); transition:opacity 400ms ease; }
+#load.off { opacity:0; pointer-events:none; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="top">
+  <button class="pill press" id="b-back" aria-label="Back to the village">←<span class="lg"> Village</span></button>
+  <div class="tabs" role="group" aria-label="Which leaderboard"><button class="press" data-b="gym" aria-pressed="true">🧠 <span class="lg">Brain </span>Gym</button><button class="press" data-b="drive" aria-pressed="false">🏁 Drive<span class="lg"> School</span></button></div>
+  <button class="pill press" id="b-list" title="The same leaderboard as a plain list" aria-label="Plain list">☰<span class="lg"> List</span></button>
+</div>
+<div class="me" id="me" hidden><span class="rk" id="me-rk">#–</span><span class="t"><b id="me-t">You</b><small id="me-s"></small></span><button class="go press" id="me-go">Find me</button></div>
+<div class="scroll"><button class="press" id="up" aria-label="Scroll the big screen up">▲</button><button class="press" id="dn" aria-label="Scroll the big screen down">▼</button></div>
+<div class="sheet" id="sheet"></div>
+<div class="sr" aria-live="polite" id="sr"></div>
+<div id="load">LEADERBOARD</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildAvatar, loadAvatar, DEFAULT, HAIRS, SKINS, HAIR_COLS, HOODIES } from './avatar.js';
+
+const $ = id => document.getElementById(id);
+const ME = window.GCW ? GCW.me : { id: 0, name: 'You', pilot: 'DEMO' };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const portrait = () => innerWidth < innerHeight;
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = n => Number(n || 0).toLocaleString('en-IN');
+const BACK = (q => /^drive\.html(\?at=\w+)?$/.test(q || '') ? q : 'drive.html')(new URLSearchParams(location.search).get('back'));
+$('b-back').onclick = () => { location.href = BACK; };
+$('b-list').onclick = () => { if (window.GCW) GCW.go('leaderboard', 'stadium.html' + location.search); };
+
+/* ---------- scene ---------- */
+const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0B0920'); scene.fog = new THREE.Fog('#0B0920', 40, 90);
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 200);
+scene.add(new THREE.HemisphereLight('#B8B0FF', '#1A1530', 1.1));
+const key = new THREE.DirectionalLight('#FFFFFF', 1.6); key.position.set(6, 14, 10); scene.add(key);
+const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .75 });
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; })();
+
+// pitch: a green oval with white lines; a running track round it
+const pitch = new THREE.Mesh(new THREE.CircleGeometry(26, 64).rotateX(-Math.PI / 2), M('#2E8F4E')); scene.add(pitch);
+const trackRing = new THREE.Mesh(new THREE.RingGeometry(26, 30, 64).rotateX(-Math.PI / 2), M('#B8503C')); trackRing.position.y = .01; scene.add(trackRing);
+for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.RingGeometry(5 + i * 4, 5.1 + i * 4, 64, 1, 0, Math.PI).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3FA864' })); s.position.y = .015; scene.add(s); }
+// stands: stepped rings with a crowd of little coloured blocks
+const crowdCols = ['#FF4D8D', '#6C5CFF', '#C6F432', '#3FD0FF', '#FFB020', '#F3F1FF'];
+for (let t = 0; t < 5; t++) {
+  const r0 = 31 + t * 2.2, h = 1 + t * 1.1;
+  const step = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 2.2, r0 + 2.2, h, 64, 1, true, Math.PI * .1, Math.PI * 1.8), new THREE.MeshStandardMaterial({ color: t % 2 ? '#2A2550' : '#332D60', side: THREE.DoubleSide })); step.position.set(0, h / 2, 0); scene.add(step);
+  const top = new THREE.Mesh(new THREE.RingGeometry(r0, r0 + 2.2, 64, 1, Math.PI * .6, Math.PI * 1.8).rotateX(-Math.PI / 2), M(t % 2 ? '#2A2550' : '#332D60')); top.position.y = h; scene.add(top);
+}
+{ const n = 900, geo = new THREE.BoxGeometry(.5, .7, .4), inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: .8 }), n), d = new THREE.Object3D(), col = new THREE.Color();
+  for (let i = 0; i < n; i++) { const t = i % 5, a = Math.PI * .6 + Math.PI * 1.8 * Math.random(), r = 32 + t * 2.2; d.position.set(Math.cos(a) * r, 1 + t * 1.1 + .35, Math.sin(a) * r); d.rotation.y = -a; d.updateMatrix(); inst.setMatrixAt(i, d.matrix); inst.setColorAt(i, col.set(crowdCols[i % crowdCols.length])); }
+  scene.add(inst); window.__crowd = inst; }
+// floodlights
+const lights = [];
+for (const [x, z] of [[-24, -20], [24, -20], [-30, 12], [30, 12]]) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.3, .4, 18, 8), M('#4A4668')); pole.position.set(x, 9, z); scene.add(pole);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(4, 2, .5), new THREE.MeshBasicMaterial({ color: '#FFF6D8' })); head.position.set(x, 18.5, z); head.lookAt(0, 0, 0); scene.add(head);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#FFF0C0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(12, 12, 1); sp.position.copy(head.position); scene.add(sp); lights.push(sp);
+}
+
+/* ---------- podium ---------- */
+const rb = (w, h, d, r = .12) => new RoundedBoxGeometry(w, h, d, 3, r);
+function numTex(n, col) { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(0,0,0,.28)'; x.font = '800 190px "Barlow Condensed"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const PODS = [{ rank: 2, x: -2.6, h: 1.3, col: '#C9CEDB' }, { rank: 1, x: 0, h: 2, col: '#FFD23F' }, { rank: 3, x: 2.6, h: .9, col: '#E09A5B' }];
+const podG = new THREE.Group(); podG.position.set(0, 0, 2); scene.add(podG);
+for (const p of PODS) {
+  const b = new THREE.Mesh(rb(2.4, p.h, 2.2), M(p.col)); b.position.set(p.x, p.h / 2, 0); podG.add(b);
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2 * Math.min(1, p.h / 1.2)), new THREE.MeshBasicMaterial({ map: numTex(p.rank, p.col) })); f.position.set(p.x, p.h / 2, 1.11); podG.add(f);
+  p.spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: p.col, transparent: true, opacity: .45, depthWrite: false, blending: THREE.AdditiveBlending })); p.spot.scale.set(5, 5, 1); p.spot.position.set(p.x, p.h + 1.2, -.5); podG.add(p.spot);
+}
+
+/* name tags: a canvas sprite over each podium player */
+function tag(name, pts, me) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 180; const x = c.getContext('2d');
+  x.fillStyle = me ? '#C6F432' : 'rgba(12,10,26,.86)'; x.beginPath(); x.roundRect(8, 8, 496, 164, 40); x.fill();
+  x.fillStyle = me ? '#141A02' : '#FFFFFF'; x.font = '800 64px "Plus Jakarta Sans"'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let nm = name + (me ? ' (you)' : ''); while (x.measureText(nm).width > 470 && nm.length > 4) nm = nm.slice(0, -2) + '…'; x.fillText(nm, 256, 66);
+  x.fillStyle = me ? '#141A02' : '#FFD23F'; x.font = '800 54px "Barlow Condensed"'; x.fillText(nf(pts) + ' pts', 256, 132);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(2.3, .81, 1); return s;
+}
+/* other students' players: picked from their id, so the same classmate always looks the same (avatars are only kept on each phone) */
+function lookFor(u) {
+  if (u.me) return loadAvatar() || DEFAULT;
+  let h = (u.id || 0) * 2654435761 >>> 0; const r = n => { h = (h * 1103515245 + 12345) >>> 0; return (h >>> 8) % n; };
+  const body = r(2) ? 'girl' : 'boy';
+  return { body, hair: HAIRS[body][r(3)].id, skin: r(SKINS.length), hairCol: r(HAIR_COLS.length), hoodie: r(HOODIES.length), glasses: !r(4) };
+}
+let podPlayers = [];
+function placePodium(top) {
+  for (const p of podPlayers) podG.remove(p.g, p.tag);
+  podPlayers = [];
+  PODS.forEach(p => {
+    const u = top[p.rank - 1]; if (!u) return;
+    const a = buildAvatar(lookFor(u), { blob: false }); a.g.position.set(p.x, p.h, 0); a.g.rotation.y = 0; podG.add(a.g);
+    const tg = tag(u.n, u.p, u.me); tg.position.set(p.x, p.h + 2.55, 0); podG.add(tg);
+    podPlayers.push({ ...a, tag: tg, rank: p.rank, h: p.h, me: u.me, t0: Math.random() * 6 });
+  });
+}
+
+/* ---------- the big screen ---------- */
+const SW = 13, SH = 7.8, ROWS = 8;
+const scv = document.createElement('canvas'); scv.width = 1800; scv.height = Math.round(1800 * SH / SW);
+const stx = new THREE.CanvasTexture(scv); stx.colorSpace = THREE.SRGBColorSpace; stx.anisotropy = 8;
+const screenG = new THREE.Group(); screenG.position.set(0, 6.4, -6); scene.add(screenG);
+const scrFrame = new THREE.Mesh(rb(SW + .6, SH + .6, .5, .2), M('#1A1733')); screenG.add(scrFrame);
+const scr = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: stx, toneMapped: false })); scr.position.z = .26; screenG.add(scr);
+for (const sx of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.5, 6.4, .5), M('#2A2550')); leg.position.set(sx * (SW / 2 - 1), -SH / 2 - 1, -.2); screenG.add(leg); }
+let all = [], myI = -1, first = 3, board = 'gym';
+function drawScreen() {
+  const x = scv.getContext('2d'), W = scv.width, H = scv.height;
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16123A'); g.addColorStop(1, '#0C0A22'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.textBaseline = 'middle';
+  x.fillStyle = '#C6F432'; x.font = '800 74px "Barlow Condensed"'; x.textAlign = 'left'; x.fillText(board === 'drive' ? 'DRIVE SCHOOL' : 'BRAIN GYM', 60, 70);
+  x.fillStyle = '#A9A3C9'; x.font = '700 40px "Plus Jakarta Sans"'; x.textAlign = 'right';
+  x.fillText(all.length ? `${all.length} player${all.length === 1 ? '' : 's'} · ${ME.pilot && ME.pilot !== 'ALL' ? ME.pilot : 'your batch'}` : '', W - 60, 72);
+  const top = 140, rh = (H - top - 40) / ROWS;
+  if (all.length <= 3) { x.fillStyle = '#A9A3C9'; x.font = '700 52px "Plus Jakarta Sans"'; x.textAlign = 'center'; x.fillText(all.length ? 'Everyone else shows up here once they play.' : 'Loading…', W / 2, H / 2 + 40); stx.needsUpdate = true; return; }
+  for (let i = 0; i < ROWS; i++) {
+    const k = first + i, u = all[k]; if (!u) break; const y = top + i * rh;
+    if (u.me) { x.fillStyle = '#C6F432'; x.beginPath(); x.roundRect(40, y + 6, W - 80, rh - 12, 26); x.fill(); }
+    else if (i % 2) { x.fillStyle = 'rgba(255,255,255,.045)'; x.beginPath(); x.roundRect(40, y + 6, W - 80, rh - 12, 26); x.fill(); }
+    const ink = u.me ? '#141A02' : '#F3F1FF', cy = y + rh / 2;
+    x.textAlign = 'left'; x.fillStyle = u.me ? '#141A02' : '#A9A3C9'; x.font = '800 58px "Barlow Condensed"'; x.fillText('#' + (k + 1), 80, cy);
+    x.fillStyle = ink; x.font = '700 52px "Plus Jakarta Sans"'; let nm = u.n + (u.me ? '  (you)' : ''); while (x.measureText(nm).width > W - 700 && nm.length > 4) nm = nm.slice(0, -2) + '…'; x.fillText(nm, 250, cy);
+    x.textAlign = 'right'; x.fillStyle = u.me ? '#141A02' : '#FFD23F'; x.font = '800 58px "Barlow Condensed"'; x.fillText(nf(u.p) + ' pts', W - 80, cy);
+  }
+  stx.needsUpdate = true;
+  $('up').disabled = first <= 3; $('dn').disabled = first + ROWS >= all.length;
+}
+const scrollTo = f => { first = Math.max(3, Math.min(Math.max(3, all.length - ROWS), f)); drawScreen(); };
+$('up').onclick = () => scrollTo(first - ROWS + 1);
+$('dn').onclick = () => scrollTo(first + ROWS - 1);
+addEventListener('wheel', e => { scrollTo(first + Math.sign(e.deltaY)); }, { passive: true });
+addEventListener('keydown', e => { if (e.key === 'ArrowDown') scrollTo(first + 1); else if (e.key === 'ArrowUp') scrollTo(first - 1); else if (e.key === 'Escape') $('b-back').click(); });
+$('me-go').onclick = () => { if (myI < 3) { cheer(); return; } scrollTo(myI - Math.floor(ROWS / 2)); const r = $('sheet').querySelector('.you'); if (r) r.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); };
+
+/* ---------- data ---------- */
+async function load(b) {
+  board = b; document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.b === b)));
+  all = []; myI = -1; drawScreen();
+  let rows = [];
+  try { const r = await fetch('/api/leaderboard?pilot=' + encodeURIComponent(ME.pilot) + (b === 'drive' ? '&board=drive' : '')); const j = await r.json(); if (j.ok) rows = j.rows; else throw 0; }
+  catch { $('sheet').innerHTML = '<div class="empty">📡 Can’t load the leaderboard. Check your internet.</div>'; return; }
+  all = rows.map(u => ({ id: u.id, n: u.n, p: u.p, me: u.id === ME.id }));
+  if (!all.some(u => u.me)) all.push({ id: ME.id, n: (ME.name || 'You').split(' ')[0], p: 0, me: true });
+  all.sort((a, c) => c.p - a.p || (a.me ? 1 : 0) - (c.me ? 1 : 0));
+  myI = all.findIndex(u => u.me);
+  placePodium(all.slice(0, 3));
+  first = 3; if (myI >= 3 + ROWS) first = myI - Math.floor(ROWS / 2); scrollTo(first);
+  const mine = all[myI];
+  $('me').hidden = false; $('me-rk').textContent = '#' + (myI + 1);
+  $('me-t').textContent = myI === 0 ? 'You’re on top! 🏆' : myI < 3 ? 'You’re on the podium!' : `${nf(all[myI - 1].p - mine.p + 1)} pts to pass ${all[myI - 1].n}`;
+  $('me-s').textContent = `${nf(mine.p)} pts · ${all.length} player${all.length === 1 ? '' : 's'}`;
+  $('me-go').textContent = myI < 3 ? 'Wave 👋' : 'Find me';
+  $('sheet').innerHTML = all.length <= 3 ? '<div class="empty">Classmates appear here once they play.</div>' : all.slice(3).map((u, i) => `<div class="row${u.me ? ' you' : ''}"><span class="n">#${i + 4}</span><span class="nm">${esc(u.n)}${u.me ? ' (you)' : ''}</span><span class="p">${nf(u.p)}</span></div>`).join('');
+  $('sr').textContent = `${b === 'drive' ? 'Drive School' : 'Brain Gym'} leaderboard. You are number ${myI + 1} of ${all.length}, with ${mine.p} points.`;
+  if (myI < 3) setTimeout(cheer, 900);
+}
+document.querySelectorAll('.tabs button').forEach(x => x.onclick = () => { if (x.dataset.b !== board) load(x.dataset.b); });
+
+/* ---------- confetti + cheering ---------- */
+const CN = 260, cpos = new Float32Array(CN * 3).fill(-50), cvel = new Float32Array(CN * 3), ccol = new Float32Array(CN * 3);
+const cgeo = new THREE.BufferGeometry(); cgeo.setAttribute('position', new THREE.BufferAttribute(cpos, 3)); cgeo.setAttribute('color', new THREE.BufferAttribute(ccol, 3));
+const conf = new THREE.Points(cgeo, new THREE.PointsMaterial({ size: .16, vertexColors: true })); conf.frustumCulled = false; conf.visible = false; scene.add(conf);
+let cheerT = 0;
+function cheer() {
+  cheerT = 2.2; if (reduced) return; conf.visible = true;
+  const p = podPlayers.find(q => q.me) || podPlayers.find(q => q.rank === 1); if (!p) return;
+  const o = p.g.getWorldPosition(new THREE.Vector3()), c = new THREE.Color();
+  for (let i = 0; i < CN; i++) { cpos.set([o.x, o.y + 2.2, o.z], i * 3); cvel.set([(Math.random() - .5) * 6, 4 + Math.random() * 5, (Math.random() - .5) * 6], i * 3); c.set(crowdCols[i % crowdCols.length]); ccol.set([c.r, c.g, c.b], i * 3); }
+}
+
+/* ---------- camera + loop ---------- */
+function layout() {        // laptop: podium on the left, big screen on the right. Phone: podium only (the list is a sheet)
+  const P = portrait(); screenG.visible = !P;
+  if (P) podG.position.set(0, 0, 2); else { podG.position.set(-5.6, 0, 2.5); podG.rotation.y = .18; screenG.position.set(4.6, 5.2, -2.5); screenG.rotation.y = -.2; }
+}
+function resize() { layout(); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = portrait() ? 62 : 45; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const look = new THREE.Vector3(), clock = new THREE.Clock(); let intro = reduced ? 1 : 0;
+function camAt(t) {
+  const P = portrait();
+  const base = P ? new THREE.Vector3(0, 3.6, 12.5) : new THREE.Vector3(0, 4.8, 15.5), tgt = P ? new THREE.Vector3(0, 1, 2) : new THREE.Vector3(.4, 4.3, -1);
+  const sway = reduced ? 0 : Math.sin(t * .18) * 1.2;
+  const k = 1 - Math.pow(1 - Math.min(1, intro), 3), from = new THREE.Vector3(14, 20, 34);
+  camera.position.copy(from.lerp(base.clone().add(new THREE.Vector3(sway, 0, 0)), k)); look.copy(tgt); camera.lookAt(look);
+}
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  if (intro < 1) intro += dt / 2.2;
+  camAt(t);
+  if (cheerT > 0) cheerT -= dt;
+  for (const p of podPlayers) {
+    const tt = t + p.t0, up = cheerT > 0 && (p.me || (!podPlayers.some(q => q.me) && p.rank === 1));
+    if (up && !reduced) { p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 + Math.sin(tt * 14) * .2; p.g.position.y = p.h + Math.abs(Math.sin(tt * 9)) * .3; }
+    else { p.arms[0].rotation.x = Math.sin(tt * 1.6) * .08; p.arms[1].rotation.x = p.rank === 1 && !reduced ? -2.6 + Math.sin(tt * 3) * .15 : -Math.sin(tt * 1.6) * .08; p.g.position.y = p.h; }
+    p.head.rotation.y = Math.sin(tt * .5) * .25;
+  }
+  if (cheerT > 0 || cpos[1] > -40) { for (let i = 0; i < CN; i++) { cvel[i * 3 + 1] -= 9 * dt; for (let a = 0; a < 3; a++) cpos[i * 3 + a] += cvel[i * 3 + a] * dt; if (cpos[i * 3 + 1] < 0) cpos[i * 3 + 1] = -50; } cgeo.attributes.position.needsUpdate = true; if (cheerT <= 0 && cpos[1] < -40) conf.visible = false; }
+  lights.forEach((s, i) => { s.material.opacity = reduced ? .9 : .8 + Math.sin(t * 2 + i) * .15; });
+  PODS.forEach((p, i) => { p.spot.material.opacity = .35 + Math.sin(t * 1.5 + i) * .1; });
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+document.fonts.ready.then(() => { drawScreen(); load('gym'); });
+requestAnimationFrame(frame);
+setTimeout(() => $('load').classList.add('off'), 400);
+window.__stadium = { load, get all() { return all; }, cheer };
+</script>
+</body>
+</html>

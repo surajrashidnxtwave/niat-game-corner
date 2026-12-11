@@ -18,7 +18,7 @@
 <style>html.gcw-cover::after{content:'';position:fixed;inset:0;z-index:2147483000;background:#14122A radial-gradient(circle at 50% 46%,#2B2558 0,#14122A 60%)}</style>
 <script>/* Embed mode (batch DEMO only): the 3D hall plays a real game inside a cabinet with /?embed=1#g-<id> in a frame.
    Only the game shows; the hall hears about answers, saves and leaving (embedPost). Everyone else: nothing changes. */
-try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(a&&a.pilot==='DEMO'&&/[?&]embed=1(&|$)/.test(location.search)&&window.parent!==window){window.__gcEmbed=1;document.documentElement.classList.add('gc-embed')}})()}catch(e){}</script>
+try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(a&&a.pilot==='DEMO')document.documentElement.classList.add('gc-demo');if(a&&a.pilot==='DEMO'&&/[?&]embed=1(&|$)/.test(location.search)&&window.parent!==window){window.__gcEmbed=1;document.documentElement.classList.add('gc-embed')}})()}catch(e){}</script>
 <script>/* 3D world (batch DEMO only, see CLAUDE.md): Home is /world/. Go there before the normal page shows anything, and keep the
    normal page covered while a world spot opens a real game or lesson (index.html route()/worldOpen() take the cover off). */
 try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(window.__gcEmbed||!a||a.pilot!=='DEMO'||sessionStorage.getItem('gc_classic')==='1')return;
@@ -668,6 +668,32 @@ input.field.mono{font-family:ui-monospace,'JetBrains Mono',Menlo,Consolas,monosp
 body.ingame .tabbar{display:none}
 body.ingame{padding-left:0;padding-bottom:16px}
 body.ingame .toast,body.ingame .combo{left:50%}
+/* demo accounts (3D preview): in a game the combo sits on the top bar (over the day timer), never on the game's own text */
+html.gc-demo body.ingame .combo{top:max(14px, env(safe-area-inset-top, 0px));padding:4px 14px;font-size:13px}
+html.gc-demo body.ingame .combo b{font-size:17px}
+html.gc-embed .combo{display:none!important}   /* hall cabinet: the hall shows the streak beside the screen */
+html.gc-embed body{overflow-x:hidden}
+/* hall cabinet: a short screen, so the game page is tighter (same text size; only spacing and big decorations shrink) */
+html.gc-embed body.ingame{padding-bottom:6px}
+html.gc-embed body.ingame .app{padding-top:8px;padding-bottom:0}
+html.gc-embed .gtop{margin-bottom:8px}
+html.gc-embed .intro-head{min-height:0;padding:16px 18px 14px;border-radius:22px}
+html.gc-embed .intro-head .ic{width:54px;height:54px;border-radius:17px}
+html.gc-embed .intro-head .ic svg{width:30px;height:30px}
+html.gc-embed .intro-head h1{font-size:32px;margin-top:10px}
+html.gc-embed .intro-foot{margin-top:10px}
+html.gc-embed .res{padding:12px 14px 12px}
+html.gc-embed .res .ringwrap{width:118px;height:118px;margin:0 auto 2px}
+html.gc-embed .res .ringwrap svg{width:118px;height:118px}
+html.gc-embed .res .num b{font-size:40px}
+html.gc-embed .res .starrow{margin:2px 0 0}
+html.gc-embed .res .starrow i{font-size:24px}
+html.gc-embed .res h2{font-size:26px;margin-top:2px}
+html.gc-embed .res .lines{margin:10px 0 12px;grid-template-columns:1fr 1fr;column-gap:18px}
+html.gc-embed .res .lines div{padding:7px 0}
+html.gc-embed .res .lines div:nth-last-child(2):nth-child(odd){border-bottom:0}
+html.gc-embed .rend{margin-top:8px}
+html.gc-embed #r-fb{display:none}
 body.ingame .app{max-width:960px;padding-top:max(12px, env(safe-area-inset-top, 0px))}
 #g-fs svg{display:block;margin:auto}
 /* Code Review */
@@ -1409,7 +1435,16 @@ function todayState(){
 /* vol = total kg lifted: every play adds its % score (min 5). Older saves get an estimate. */
 Object.values(S.g).forEach(g => { if (g.vol == null) g.vol = g.bestPct * g.plays; });
 let syncDirty = false;   // set on every change; the sync loop sends totals to the server
-function save(){ syncDirty = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function save(){ syncDirty = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} try { worldSnap(); } catch(e){} }
+/* 3D world (batch DEMO only): the profile room (world/room.html) reads this small copy of the Brain Gym numbers. Everyone else: nothing is written. */
+function worldSnap(){
+  if (!inWorld()) return;
+  const skills = {}; MKEYS.forEach(k => { const m = muscleStats(k); skills[k] = { vol: m.vol, best: m.best, today: m.today }; });
+  const plays = Object.values(S.g).reduce((a,g) => a + (g.plays || 0), 0);
+  // every game with its lock state, so the room can show "Trained by" like the 2D profile
+  const games = GAMES.map(g => { const x = gs(g.id); return { id: g.id, name: g.name, skill: g.skill, locked: isLocked(g.id), days: Math.max(0, daysToUnlock(g.id)), best: x.best || 0, pct: x.bestPct || 0, plays: x.plays || 0 }; });
+  localStorage.setItem('gc_world_me', JSON.stringify({ at: Date.now(), points: points(), plays, streak: streakInfo().count, skills, games }));
+}
 const points = () => Object.values(S.g).reduce((a,g) => a + Math.floor(g.active/6) + g.plays*10, 0);
 
 function toast(msg){
@@ -1563,8 +1598,25 @@ let view = null, curGame = null, cleanup = null;
 const inWorld = () => !!ME && ME.pilot === 'DEMO';
 const embedded = () => !!window.__gcEmbed && inWorld();
 function embedPost(m){ if (!embedded()) return; try { parent.postMessage(m, location.origin); } catch(e){} }
+/* inside a hall cabinet the session rating is the hall's own 3D sheet (hall.html rateOpen): this page posts {gc:'rate'} and waits.
+   The hall sends back the answer ({gc:'rated'}); it is saved here with the same sendFeedback call as the 2D sheet, then {gc:'rateRes'}.
+   {gc:'rateClosed'} ends it. While it is open, modalOpen() is true, so leaving, Enter and other pop-ups wait, as with the 2D sheet. */
+let embedRating = null;
 /* the hall asks to leave (Escape there): same as the back button, but never while a sheet is open (the rating must be answered) */
 window.addEventListener('message', e => { if (!embedded() || e.origin !== location.origin || e.source !== parent || !e.data || e.data.gc !== 'leave') return; if (!modalOpen()) location.hash = ''; });
+/* the cabinet screen is short: shrink the page (CSS zoom) until it fits, so nobody scrolls while playing. Only a little (never below 88%): the screen itself is made big instead (hall.html povShot). */
+function embedFit(){
+  const app = document.querySelector('.app'); if (!app) return;
+  const z0 = parseFloat(app.style.zoom) || 1, need = document.documentElement.scrollHeight / z0;
+  const z = Math.max(.88, Math.min(1, Math.floor(innerHeight / need * 100) / 100));
+  if (Math.abs(z - z0) >= .01) app.style.zoom = z;
+}
+if (window.__gcEmbed) {
+  let raf = 0; const fit = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; embedFit(); }); };
+  addEventListener('resize', fit);
+  const go = () => { const app = document.querySelector('.app'); if (app && window.ResizeObserver) new ResizeObserver(fit).observe(app); new MutationObserver(fit).observe(document.body, { childList:true, subtree:true }); fit(); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go();
+}
 const worldClassic = () => { try { return sessionStorage.getItem('gc_classic') === '1'; } catch(e){ return false; } };
 function worldUrl(){
   let b = 'index.html'; try { b = sessionStorage.getItem('gc_world_back') || b; } catch(e){}
@@ -1607,6 +1659,7 @@ function worldOpen(){
   }, 150);
 }
 function worldPill(){
+  try { worldSnap(); } catch(e){}   /* keep the 3D profile room's copy fresh */
   if (embedded()) return;   /* inside a hall cabinet: no world button */
   let b = $('to-world');
   if (!b && !inWorld()) return;   /* everyone else: nothing is added */
@@ -3515,6 +3568,7 @@ $('join-form').addEventListener('submit', async e => {
   }
   ME = Object.assign({ token: r.j.token }, r.j.student);
   try { localStorage.setItem(AUTH_KEY, JSON.stringify(ME)); } catch(e){}
+  if (ME.pilot === 'DEMO') try { localStorage.setItem('gc_demo_device', '1'); } catch(e){}   // welcome.html shows its 3D login only on demo devices
   SFX.unlock(); SFX.play('levelup');
   location.hash = ''; route();
   toast('Welcome, ' + (ME.call || ME.name.split(' ')[0]) + '! 💪');
@@ -3604,7 +3658,8 @@ addEventListener('load', () => { if (view === 'feedback' && !$('gf-sheet')) rend
 
 /* pop-up sheet shared by the mood check-in and the problem report */
 let modalBack = null, modalDone = null, modalHideT = null, modalLock = false;
-const modalOpen = () => $('modal').classList.contains('open');
+const modalShown = () => $('modal').classList.contains('open');
+const modalOpen = () => !!embedRating || modalShown();   // embed mode: the hall's rating sheet counts as an open pop-up
 /* opts.lock: a tap outside or Escape doesn't close it (only its own buttons do). Used for required ratings. */
 function openModal(html, opts){
   modalLock = !!(opts && opts.lock);
@@ -3628,7 +3683,7 @@ function closeModal(){
   if (modalDone) { const d = modalDone; modalDone = null; d(); }
 }
 $('modal').addEventListener('click', e => { if (e.target.closest('.mclose') || (e.target === $('modal') && !modalLock)) closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOpen() && !modalLock) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalShown() && !modalLock) closeModal(); });
 
 /* A: one tap after each round, then an optional emoji rating */
 function feelForm(box, g){
@@ -3988,20 +4043,30 @@ function endSession(phase){
     ? '<p class="small muted" style="margin:0"><b>Rate your last session.</b> You left before ending it on '+new Date(s.last).toLocaleDateString('en-IN', { weekday:'long' })+'.</p>'
     : '<div class="shead">'+slot3d('star', '', img3d('star', 64))+'<h3>Session complete</h3></div>';
   const games = s.games.map(id => GAMES.find(g => g.id === id)).filter(Boolean);
-  const p = openModal('<div id="s-box"></div>', { lock: true });
-  const box = $('mbox');
-  feedbackSheet($('s-box'), {
-    head: head + sum, scroller: box, accent: '#6D4AFF', label: 'Session rating', product: 'bg', host: ['💪', 'Coach'],
-    title: 'How high does this session go?', sets: BG_SETS, played: games.map(g => g.name).slice(0, 8),
-    send: phase === 'last' ? 'Send feedback' : 'Send and end session', skip: phase === 'last' ? null : 'Back to training', later: 'Try again later',
-    onSend: ans => {
-      const picked = Object.values(ans.more).flat(), favG = games.find(g => picked.includes(g.name));
-      return sendFeedback({ kind:'session', rating: ans.stars, comment: ans.text || null,
-        meta: Object.assign(fbSplit(ans), { phase, more: ans.more, voice: ans.voice, fav: favG && ans.stars >= 7 ? favG.id : null,
-               rounds: s.rounds, secs: s.secs, kg: s.kg, games: s.games.slice(0, 20) }) });
-    },
-    after: () => { sent = true; setTimeout(closeModal, 1900); }
-  });
+  const played = games.map(g => g.name).slice(0, 8);
+  const send = phase === 'last' ? 'Send feedback' : 'Send and end session', skip = phase === 'last' ? null : 'Back to training', later = 'Try again later';
+  const onSend = ans => {
+    const picked = Object.values(ans.more).flat(), favG = games.find(g => picked.includes(g.name));
+    return sendFeedback({ kind:'session', rating: ans.stars, comment: ans.text || null,
+      meta: Object.assign(fbSplit(ans), { phase, more: ans.more, voice: ans.voice, fav: favG && ans.stars >= 7 ? favG.id : null,
+             rounds: s.rounds, secs: s.secs, kg: s.kg, games: s.games.slice(0, 20) }) });
+  };
+  const sheet2d = () => {
+    const p = openModal('<div id="s-box"></div>', { lock: true });
+    feedbackSheet($('s-box'), {
+      head: head + sum, scroller: $('mbox'), accent: '#6D4AFF', label: 'Session rating', product: 'bg', host: ['💪', 'Coach'],
+      title: 'How high does this session go?', sets: BG_SETS, played, send, skip, later, onSend,
+      after: () => { sent = true; setTimeout(closeModal, 1900); }
+    });
+    return p;
+  };
+  /* inside a hall cabinet: the hall shows its own 3D sheet with the same lines and cards; the answer is saved here (onSend).
+     If the hall doesn't answer (an old copy of the page), the normal sheet opens instead. */
+  const p = embedded()
+    ? embedRate({ phase, rounds: s.rounds, time: fmt(s.secs), kg: s.kg, lastDay: phase === 'last' ? new Date(s.last).toLocaleDateString('en-IN', { weekday:'long' }) : null,
+        played, send, skip, later, stars: STAR_TXT, sets: BG_SETS, played_marker: FB_PLAYED, thanks: FB_THANKS, host: ['💪', 'Coach'] }, onSend)
+        .then(r => { if (r === null) return sheet2d(); sent = r; })
+    : sheet2d();
   return p.then(() => {
     if (phase === 'last') { if (sent) { pendingRate = null; S.owed = null; save(); } return; }   // required: if it couldn't be sent, it's asked again next time
     if (!sent) return;                                       // "Back to training": the session goes on
@@ -4011,6 +4076,36 @@ function endSession(phase){
   });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-endsess]')) endSession('end'); });
+/* embed mode (hall cabinet): ask the hall for its 3D rating sheet. Resolves true (sent), false (Back to training / Try again later)
+   or null (the hall didn't answer within 1.5 s: use the normal sheet). */
+function embedRate(info, onSend){
+  return new Promise(resolve => {
+    const R = embedRating = { onSend, resolve, sent: false, busy: false, ack: false };
+    R.t = setTimeout(() => { if (!R.ack && embedRating === R) { embedRating = null; resolve(null); } }, 1500);
+    embedPost(Object.assign({ gc: 'rate' }, info));
+  });
+}
+const RATE_STARS = [1, 3, 5, 7, 8, 9, 10, 11];
+window.addEventListener('message', async e => {
+  const R = embedRating, m = e.data;
+  if (!R || !embedded() || e.origin !== location.origin || e.source !== parent || !m || typeof m.gc !== 'string') return;
+  if (m.gc === 'rateAck') { R.ack = true; clearTimeout(R.t); }
+  else if (m.gc === 'rated' && !R.busy && !R.sent) {
+    /* the hall's answer, checked like any input: same shape as feedbackSheet's ans */
+    const a = m.ans || {}, str = v => String(v == null ? '' : v).slice(0, 120);
+    const stars = +a.stars;
+    if (!RATE_STARS.includes(stars)) { embedPost({ gc: 'rateRes', ok: false }); return; }
+    const tiles = Array.isArray(a.tiles) ? a.tiles.slice(0, 1).map(str) : [], more = {};
+    if (tiles.length && a.more && Array.isArray(a.more[tiles[0]]) && a.more[tiles[0]].length) more[tiles[0]] = a.more[tiles[0]].slice(0, 12).map(str);
+    const text = String(a.text || '').trim().slice(0, 500);
+    const ans = { stars, band: fbBand(stars), tiles, more, notes: tiles.length && text ? { [tiles[0]]: text } : {}, text, voice: null };
+    R.busy = true; let ok = false;
+    try { ok = !!(await R.onSend(ans)); } catch(err) {}
+    R.busy = false; if (ok) R.sent = true;
+    embedPost({ gc: 'rateRes', ok });
+  }
+  else if (m.gc === 'rateClosed' && !R.busy) { clearTimeout(R.t); embedRating = null; R.resolve(R.sent); }
+});
 
 /* ================= daily workout (DAY_GOAL minutes) =================
    One button starts a guided circuit of the current level's games. After each round the next set

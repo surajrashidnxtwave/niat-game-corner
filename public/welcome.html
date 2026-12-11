@@ -23,7 +23,7 @@
   color-scheme:dark;
   --bg:#05060F; --panel:rgba(6,8,20,.92); --line:rgba(255,255,255,.16); --ink:#FFFFFF; --soft:#AAB2D4;
   --energy:#C6F432; --on-energy:#10152E; --energy-deep:#8FB312; --bad:#FF5A6E; --pink:#FF4D8D; --violet:#7B61FF; --amber:#FFB020;
-  --display:'Barlow Condensed','Arial Narrow',Impact,sans-serif; --body:'Nunito','Trebuchet MS',system-ui,sans-serif; --pixel:'Press Start 2P',ui-monospace,monospace;
+  --display:'Barlow Condensed','Arial Narrow',Impact,sans-serif; --body:'Nunito','Trebuchet MS',system-ui,sans-serif; --pixel:'Press Start 2P',ui-monospace,monospace; --jak:'Plus Jakarta Sans','Nunito',system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.3,1.5,.5,1); --ch:min(320px,46vh);
 }
 *{box-sizing:border-box}
@@ -135,7 +135,41 @@ button{font:inherit;color:inherit}
 .stage[data-s="7"] .cue,.stage[data-s="0"] .cue{opacity:0;pointer-events:none}
 .snd{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:6;background:rgba(5,6,15,.55);border:1.5px solid var(--line);border-radius:99px;min-height:38px;padding:0 14px;cursor:pointer;color:var(--soft)}
 @media (max-height:560px){ .tag{display:none} }
-@media (prefers-reduced-motion: reduce){ html{scroll-snap-type:none} *{animation:none!important} }
+/* Log in inside the arcade: the camera walks up to the high-score board and the form is its screen.
+   Same fields, checks, messages and API call as the 2D form in index.html (#join-form). */
+html.lgon{overflow:hidden}
+.lgon .tx,.lgon .crt,.lgon .dots,.lgon .cue,.lgon .login,.lgon .mini{opacity:0!important;pointer-events:none!important}
+.lg{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100vh);z-index:20;display:grid;place-items:center;overflow-y:auto;overscroll-behavior:contain;
+  padding:14px max(14px,env(safe-area-inset-right,0px)) 14px max(14px,env(safe-area-inset-left,0px));visibility:hidden;opacity:0;transition:opacity .3s var(--ease),visibility 0s linear .3s}
+.lg.on{visibility:visible;opacity:1;transition:opacity .35s var(--ease) .2s,visibility 0s}
+.lg.done{opacity:0;transition:opacity .35s var(--ease)}
+.lgp{position:relative;width:min(430px,100%);display:grid;gap:10px;padding:18px 20px 16px;border-radius:28px / 24px;background:rgba(4,6,18,.9);border:2px solid var(--energy);
+  box-shadow:0 0 0 7px #000,0 0 0 9px rgba(255,255,255,.09),0 0 60px rgba(198,244,50,.4),inset 0 0 60px rgba(255,255,255,.05);font:600 16px/1.4 var(--jak);
+  transform:scale(.7);transition:transform .55s var(--spring) .2s}
+.lg.on .lgp{transform:none}
+.lgp::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px)}
+.lgtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lgtag{color:var(--pink);text-shadow:0 0 10px rgba(255,77,141,.7)}
+.lgx{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:var(--soft);font:700 15px var(--jak);cursor:pointer}
+.lgx:hover{color:var(--ink);border-color:var(--ink)}
+.lgh{font:800 clamp(40px,7vh,54px)/.9 var(--display);font-style:italic;text-transform:uppercase;letter-spacing:.01em;text-shadow:0 0 24px rgba(198,244,50,.35)}
+.lgh em{font-style:inherit;color:var(--energy)}
+.lgd{color:var(--soft);font-size:15px;margin-top:-2px}
+.lgf{display:grid;gap:5px;font:800 14px var(--jak);color:var(--ink);letter-spacing:.01em}
+.lgf input{width:100%;min-height:52px;padding:0 14px;border-radius:14px;border:2px solid rgba(255,255,255,.22);background:#02030A;color:#fff;font:700 18px var(--jak);caret-color:var(--energy);transition:border-color .2s,box-shadow .2s}
+.lgf input::placeholder{color:#6C7396;font-weight:600}
+.lgf input:focus{outline:none;border-color:var(--energy);box-shadow:0 0 0 3px rgba(198,244,50,.35),0 0 22px rgba(198,244,50,.25)}
+.lgf input[aria-invalid="true"]{border-color:var(--bad)}
+.lgerr{margin:0;padding:10px 12px;border-radius:12px;border:1.5px solid var(--bad);background:rgba(255,90,110,.14);color:#FFD3D9;font:700 15px/1.35 var(--jak)}
+.lgerr[hidden]{display:none}
+.lggo{min-height:58px;margin-top:4px;border:0;border-radius:16px;background:var(--energy);color:var(--on-energy);font:800 28px/1 var(--display);font-style:italic;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;
+  box-shadow:0 6px 0 var(--energy-deep),0 0 34px rgba(198,244,50,.4);transition:transform .1s}
+.lggo:active{transform:translateY(4px);box-shadow:0 2px 0 var(--energy-deep)}
+.lggo:disabled{opacity:.7;cursor:progress}
+.lgnote{color:var(--soft);font-size:12.5px;line-height:1.4}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-height:520px){ .lgd,.lgnote{display:none} .lgh{font-size:34px} .lgp{gap:8px;padding:12px 16px} }
+@media (prefers-reduced-motion: reduce){ html{scroll-snap-type:none} *{animation:none!important} .lg,.lg.on,.lg.done,.lgp{transition:none!important} }
 </style>
 </head>
 <body>
@@ -184,6 +218,21 @@ button{font:inherit;color:inherit}
   <button class="cue px" id="cue">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 </div>
 
+<!-- log in inside the arcade: demo devices and ?world=1 only (see LG3D); everyone else uses the 2D form at /#login -->
+<div class="lg" id="lg" role="dialog" aria-modal="true" aria-labelledby="lg-t" aria-describedby="lg-d" inert>
+  <form class="lgp" id="lg-form" novalidate>
+    <div class="lgtop"><p class="px lgtag">Player 1</p><button type="button" class="lgx" id="lg-x">← Back</button></div>
+    <h2 class="lgh" id="lg-t">Log <em>in</em></h2>
+    <p class="lgd" id="lg-d">Use your NIAT ID and first name.</p>
+    <label class="lgf">NIAT ID<input id="lg-roll" name="username" autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="30" placeholder="Your NIAT ID" enterkeyhint="next" required></label>
+    <label class="lgf">First name<input id="lg-name" name="given-name" autocomplete="given-name" maxlength="40" placeholder="e.g. Keerthi" enterkeyhint="go" required></label>
+    <p class="lgerr" id="lg-err" role="alert" hidden></p>
+    <button class="lggo" id="lg-go" type="submit">Log in</button>
+    <p class="lgnote">We save your scores, time played and feedback to run this pilot and improve Game Corner. Classmates see only your first name and initial on the leaderboard.</p>
+  </form>
+</div>
+<p class="sr" id="lg-live" role="status" aria-live="polite"></p>
+
 <div class="spacers" aria-hidden="true"><section></section><section></section><section></section><section></section><section></section><section></section><section></section><section></section></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -195,7 +244,18 @@ button{font:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 const $ = id => document.getElementById(id), stage = $('stage'), N = 8;
-try { if (localStorage.getItem('bg_auth')) { $('login').innerHTML = '<small>Welcome back</small>Continue'; $('login').href = '/#home'; $('enter').href = '/#home'; } } catch (e) {}
+const loggedIn = () => { try { return !!localStorage.getItem('bg_auth'); } catch (e) { return false; } };
+function labelButtons(){ if (loggedIn()) { $('login').innerHTML = '<small>Welcome back</small>Continue'; $('login').href = '/#home'; $('enter').href = '/#home'; } }
+labelButtons();
+const LG = { on:false, busy:false, done:false, from:null, cam:null, name:'' };
+/* The 3D login is for demo accounts only (owner, Dec 2026). Before login we can't know the batch, so it shows only on a
+   browser that has logged in as a demo account before (localStorage gc_demo_device = '1'), or with ?world=1 in the URL.
+   Everyone else: the buttons go to the 2D form at /#login exactly as before, and nothing extra loads. */
+const LG3D = (() => { try { if (/[?&]world=1(&|$)/.test(location.search) || localStorage.getItem('gc_demo_device') === '1') return true; } catch (e) {} return false; })();
+if (LG3D) {
+  const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap'; document.head.appendChild(f);
+  const vp = document.querySelector('meta[name=viewport]'); vp.content += ', interactive-widget=resizes-visual';   // the keyboard must not resize the room
+}
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HUD = ['Power off','Power on','Machine 01','Machine 02','? ? ?','High scores','Drive School','Player 1 ready'];
 document.documentElement.classList.add('booting'); setTimeout(() => document.documentElement.classList.remove('booting'), 2300);
@@ -237,7 +297,7 @@ function setScene(s){
   if (s === 7) kick = 1;
 }
 const fpos = () => Math.max(0, Math.min(N - 1, scrollY / innerHeight));
-function onScroll(){ setScene(Math.round(fpos())); }
+function onScroll(){ if (!LG.on) setScene(Math.round(fpos())); }
 addEventListener('scroll', onScroll, { passive:true }); addEventListener('resize', onScroll); onScroll();
 
 /* ---------- machine 1: one timed tap ---------- */
@@ -270,6 +330,104 @@ function stand(yes){
 $('st-yes').addEventListener('click', () => stand(true));
 $('st-no').addEventListener('click', () => stand(false));
 $('enter').addEventListener('click', () => beep(990, .2));
+
+/* ---------- log in inside the arcade ----------
+   Same contract as the 2D form in index.html (#join-form): POST /api/student { action:'join', name, roll },
+   8 s timeout, the server's own error text, and on success localStorage bg_auth = { token, ...student }.
+   Then we go where the 2D form goes: batch DEMO to the 3D world, everyone else to the app's home.
+   Without WebGL the same form shows over the flat page. */
+function lgViewport(){
+  const v = window.visualViewport, r = document.documentElement.style;
+  r.setProperty('--vvt', (v ? v.offsetTop : 0) + 'px'); r.setProperty('--vvh', (v ? v.height : innerHeight) + 'px');
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', () => { if (LG.on) lgViewport(); }); visualViewport.addEventListener('scroll', () => { if (LG.on) lgViewport(); }); }
+function lgErr(msg, field){
+  const e = $('lg-err'); e.textContent = msg; e.hidden = false;
+  ['lg-roll', 'lg-name'].forEach(id => { const f = $(id); if (f === field) { f.setAttribute('aria-invalid', 'true'); f.setAttribute('aria-describedby', 'lg-err'); } else { f.removeAttribute('aria-invalid'); f.removeAttribute('aria-describedby'); } });
+  if (field) field.focus({ preventScroll:true });
+}
+function openLogin(from){
+  if (LG.on) return;
+  LG.on = true; LG.done = false; LG.from = from || document.activeElement;
+  stage.style.height = stage.clientHeight + 'px'; stage.style.bottom = 'auto';   // the on-screen keyboard must not squash the room
+  document.documentElement.classList.add('lgon'); stage.inert = true; stage.setAttribute('aria-hidden', 'true');
+  $('hud').textContent = 'Insert NIAT ID';
+  lgViewport(); const p = $('lg'); p.inert = false; p.classList.remove('done'); p.classList.add('on');
+  if (LG.cam) LG.cam('on');
+  kick = 1; beep(440, .08); setTimeout(() => beep(660, .1), 80);
+  $('lg-roll').focus({ preventScroll:true });      // in the tap itself, so phones open the keyboard
+}
+function closeLogin(){
+  if (!LG.on || LG.busy || LG.done) return;
+  LG.on = false;
+  const p = $('lg'); p.classList.remove('on'); p.inert = true;
+  document.documentElement.classList.remove('lgon'); stage.inert = false; stage.removeAttribute('aria-hidden');
+  stage.style.height = stage.style.bottom = '';
+  $('hud').textContent = HUD[Math.max(0, cur)];
+  if (LG.cam) LG.cam('off');
+  beep(330, .08);
+  if (LG.from && LG.from.focus && document.contains(LG.from)) LG.from.focus({ preventScroll:true });
+  dispatchEvent(new Event('resize'));
+}
+[$('login'), $('enter')].forEach(a => a.addEventListener('click', e => {
+  if (!LG3D || loggedIn() || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // logged in: Continue to the app as before
+  e.preventDefault(); openLogin(a);
+}));
+$('lg-x').addEventListener('click', closeLogin);
+document.addEventListener('keydown', e => {
+  if (!LG.on) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeLogin(); return; }
+  if (e.key === 'Tab') {                                   // keep Tab inside the form
+    const f = [...$('lg').querySelectorAll('button:not([disabled]),input')], i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+  }
+});
+/* Enter in the ID box goes to the name box if that is still empty; otherwise Enter logs in */
+$('lg-roll').addEventListener('keydown', e => { if (e.key === 'Enter' && $('lg-roll').value.trim() && !$('lg-name').value.trim()) { e.preventDefault(); $('lg-name').focus(); } });
+async function lgPost(body){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch('/api/student', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    return { status: r.status, j: j || {} };
+  } catch (e) { return { status: 0, j: {} }; } finally { clearTimeout(t); }
+}
+$('lg-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (LG.busy || LG.done) return;
+  const rEl = $('lg-roll'), nEl = $('lg-name'), go = $('lg-go');
+  const name = nEl.value.trim(), roll = rEl.value.trim();
+  $('lg-err').hidden = true;
+  if (!name || !roll) { lgErr('Please enter your NIAT ID and first name.', roll ? nEl : rEl); beep(140, .2, 'sawtooth'); return; }
+  LG.busy = true; go.disabled = true; go.textContent = 'Logging in…'; if (LG.cam) LG.cam('wait');
+  const r = await lgPost({ action:'join', name, roll });
+  LG.busy = false; go.disabled = false; go.textContent = 'Log in';
+  if (r.status !== 200 || !r.j.ok) {
+    const msg = r.j.error || 'Could not reach Game Corner. Check your internet and try again.';
+    const field = r.status === 404 || /^Please enter your NIAT ID/.test(msg) ? rEl : r.status === 401 || /first name/.test(msg) ? nEl : null;
+    lgErr(msg, field); if (LG.cam) LG.cam('on');
+    flash('#FF5A6E'); beep(140, .25, 'sawtooth'); return;
+  }
+  const me = Object.assign({ token: r.j.token }, r.j.student);
+  let kept = true; try { localStorage.setItem('bg_auth', JSON.stringify(me)); } catch (x) { kept = false; }
+  if (!kept) { location.href = '/#login'; return; }            // storage blocked: the 2D form keeps the login in memory
+  try { sessionStorage.setItem('gc_in', '1'); } catch (x) {}
+  const demo = me.pilot === 'DEMO';
+  if (demo) try { localStorage.setItem('gc_demo_device', '1'); } catch (x) {}   // this browser gets the 3D login next time                            // index.html: inWorld() -> toWorld()
+  if (demo) try { ['gc_classic', 'gc_world_back', 'gc_world_open', 'gc_world_snap'].forEach(k => sessionStorage.removeItem(k)); } catch (x) {}
+  LG.done = true; LG.name = me.call || String(me.name || '').split(' ')[0] || 'Player 1';
+  $('lg-live').textContent = 'Welcome, ' + LG.name + '! Opening Game Corner.';
+  $('lg').classList.add('done'); if (LG.cam) LG.cam('ok');
+  flash('#C6F432'); kick = 1.4; beep(880, .1); setTimeout(() => beep(1320, .18), 100); setTimeout(() => beep(1760, .22), 220);
+  setTimeout(() => location.replace(demo ? '/world/' : '/#home'), CALM ? 400 : 1400);
+});
+/* back from the app with the Back button: the page may come from the cache, so tidy up */
+addEventListener('pageshow', e => {
+  if (!e.persisted) return;
+  labelButtons();
+  if (LG.on) { LG.busy = false; LG.done = false; $('lg-go').disabled = false; $('lg-go').textContent = 'Log in'; closeLogin(); }
+});
 $('enter').addEventListener('pointerenter', () => { kick = .9; });
 
 /* ---------- the 3D arcade ---------- */
@@ -394,7 +552,23 @@ function arcade(){
 
   /* high-score board in the corner */
   const boardC = canvas(512, 340), bx = boardC.getContext('2d'), boardTex = new T.CanvasTexture(boardC), AZ = 'ABCDEFGHIJKLMNOPRSTUVY';
+  let lgState = 'off';                                   // 'off' | 'on' | 'wait' | 'ok' (log in at the board)
+  function drawLogin(t){
+    const x = bx; x.shadowBlur = 0; x.fillStyle = '#02030A'; x.fillRect(0, 0, 512, 340); x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowBlur = 14;
+    if (lgState === 'ok') {
+      x.font = '26px ' + FP; x.fillStyle = '#FF4D8D'; x.shadowColor = '#FF4D8D'; x.fillText('PLAYER 1', 256, 44);
+      x.font = '20px ' + FP; x.fillStyle = '#C6F432'; x.shadowColor = '#C6F432'; x.fillText('WELCOME', 256, 112);
+      const nm = String(LG.name || '').toUpperCase().slice(0, 14); x.font = 'italic 800 ' + (nm.length > 9 ? 70 : 96) + 'px ' + FD; x.fillStyle = '#fff'; x.shadowColor = '#C6F432'; x.shadowBlur = 26; x.fillText(nm, 256, 196);
+      x.shadowBlur = 10; x.font = '15px ' + FP; x.fillStyle = '#AAB2D4'; x.shadowColor = '#7B61FF'; x.fillText('LOADING' + '...'.slice(0, Math.floor(t * 4) % 4), 256, 290);
+    } else {
+      x.fillStyle = '#02030A'; x.fillRect(0, 0, 512, 340);        // the form sits on this screen: only a pulsing edge shows round it
+      x.strokeStyle = lgState === 'wait' ? '#FF4D8D' : '#C6F432'; x.shadowColor = x.strokeStyle; x.shadowBlur = 18; x.lineWidth = 5; x.globalAlpha = .55 + .45 * Math.abs(Math.sin(t * (lgState === 'wait' ? 8 : 2.5)));
+      x.strokeRect(10, 10, 492, 320); x.globalAlpha = 1;
+    }
+    boardTex.needsUpdate = true;
+  }
   function drawBoard(t){
+    if (lgState !== 'off') return drawLogin(t);
     const x = bx; x.shadowBlur = 0; x.fillStyle = '#02030A'; x.fillRect(0, 0, 512, 340); x.textBaseline = 'middle'; x.shadowBlur = 12;
     x.font = '26px ' + FP; x.textAlign = 'center'; x.fillStyle = '#FF4D8D'; x.shadowColor = '#FF4D8D'; x.fillText('HIGH SCORES', 256, 44);
     x.font = '19px ' + FP; x.textAlign = 'left';
@@ -466,9 +640,17 @@ function arcade(){
   ];
   const UP = V(0, 1, 0), mt = new T.Matrix4(), QS = STOPS.map(s => new T.Quaternion().setFromRotationMatrix(mt.lookAt(s[0], s[1], UP)));
   const pos = STOPS[0][0].clone().add(V(0, 0, 3.5)), tp = V(0, 0, 0), tq = new T.Quaternion(), q = QS[0].clone();
+  /* log in: walk up to the high-score board; the form is its screen. A step closer once you are in. */
+  const LGP = V(0, BOARD.y, 0), LQ = new T.Quaternion().setFromRotationMatrix(mt.lookAt(V(0, BOARD.y, 0), V(0, BOARD.y, -1), UP));
+  LG.cam = st => {
+    lgState = st;
+    if (st !== 'off' && !powerAt) { powerAt = performance.now(); kick = 1.4; }
+    if (st === 'off' && cur === 0) powerAt = 0;
+    drawBoard(clock.getElapsedTime());
+  };
   let mx = 0, my = 0, px = -1, py = -1, hovered = null, downAt = [0, 0];
   const ray = new T.Raycaster(), nd = new T.Vector2();
-  function pick(){ if (px < 0 || cur === 0 || cur === 2 || cur === 3 || cur === 6) return null; nd.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1); ray.setFromCamera(nd, cam); const h = ray.intersectObjects(bodies, false)[0]; return h ? machines[h.object.userData.idx] : null; }
+  function pick(){ if (px < 0 || lgState !== 'off' || cur === 0 || cur === 2 || cur === 3 || cur === 6) return null; nd.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1); ray.setFromCamera(nd, cam); const h = ray.intersectObjects(bodies, false)[0]; return h ? machines[h.object.userData.idx] : null; }
   addEventListener('pointermove', e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; px = e.clientX; py = e.clientY; }, { passive:true });
   gl.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
   gl.addEventListener('pointerup', e => {
@@ -477,14 +659,18 @@ function arcade(){
     if (m.open) { m.hv = 2.2; kick = .7; beep(880, .12); toast('This one is on. Log in to play.', px, py); }
     else { m.shake = 1; m.peek = 1; beep(120, .25, 'sawtooth'); toast('Not yet.', px, py); }
   });
-  function size(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(PR); composer.setSize(w, h); } cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  function size(){ const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(PR); composer.setSize(w, h); } cam.aspect = w / h; cam.updateProjectionMatrix(); }
   size(); addEventListener('resize', size);
 
   const clock = new T.Clock(); let L = 0, lastBoard = 0, bp = 0, litN = CALM ? 12 : 0, dead = -1, deadTill = 0, frameN = 0, fov = 55, signOn = 0, D = 0;
   function tick(){
     const t = clock.getElapsedTime(), f = fpos(), i = Math.min(N - 2, Math.floor(f)), k = f - i, e = k * k * (3 - 2 * k); frameN++;
     tp.lerpVectors(STOPS[i][0], STOPS[i + 1][0], e); tq.copy(QS[i]).slerp(QS[i + 1], e);
-    const close = cur === 2 || cur === 3 || cur === 6 ? .15 : 1;
+    if (lgState !== 'off') {                                 /* far enough back that the whole board fits, phone or laptop */
+      const asp = cam.aspect, half = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(1.75 / (2 * half), 2.45 / (2 * half * asp));
+      LGP.set(0, BOARD.y, BOARD.z + dist * (lgState === 'ok' ? .78 : 1)); tp.copy(LGP); tq.copy(LQ);
+    }
+    const close = lgState !== 'off' ? .08 : cur === 2 || cur === 3 || cur === 6 ? .15 : 1;
     tp.x += mx * .9 * close; tp.y -= my * .5 * close;
     const gap = pos.distanceTo(tp);
     pos.lerp(tp, CALM ? 1 : .065); q.slerp(tq, CALM ? 1 : .065);
@@ -501,7 +687,7 @@ function arcade(){
     }
     signOn += ((litN / 12) - signOn) * .1;
 
-    const on = cur >= 1, since = powerAt ? (performance.now() - powerAt) / 1000 : 0;
+    const on = cur >= 1 || lgState !== 'off', since = powerAt ? (performance.now() - powerAt) / 1000 : 0;
     L += ((on ? 1 : 0) - L) * .05; kick *= .94; D += ((cur >= 6 ? 1 : 0) - D) * .05;
     amb.intensity = .14 + L * .5 + kick * .25; lp.intensity = L * 1.3 + kick; lb.intensity = L * 1.3 + kick; ls.intensity = signOn * (1.5 + L * .2); la.intensity = D * 1.6;
     signGlow.material.opacity = .42 * signOn; hints[0].opacity = L * (Math.sin(t * 23) > .97 ? .4 : 1); hints[1].opacity = L;
@@ -531,8 +717,8 @@ function arcade(){
       if (m.shake) { m.shake *= .86; m.g.rotation.z = Math.sin(t * 60) * .05 * m.shake; if (m.shake < .02) { m.shake = 0; m.g.rotation.z = 0; } }
       const lift = m.open ? m.hv * .06 : 0; if (Math.abs(m.g.position.y - lift) > .001) m.g.position.y = lift;
     }
-    bp += ((on ? (cur === 2 || cur === 3 ? .15 : 1) : 0) - bp) * .08; boardMat.color.setScalar(bp);
-    if (cur === 5 && t - lastBoard > .09) { lastBoard = t; drawBoard(t); }
+    bp += ((on ? (lgState === 'off' && (cur === 2 || cur === 3) ? .15 : 1) : 0) - bp) * .08; boardMat.color.setScalar(bp);
+    if ((cur === 5 || lgState !== 'off') && t - lastBoard > .09) { lastBoard = t; drawBoard(t); }
     dust.rotation.y = t * .012;
     if (composer) composer.render(); else renderer.render(scene, cam);
     if (!document.hidden) requestAnimationFrame(tick);

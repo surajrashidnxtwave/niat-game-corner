@@ -206,6 +206,11 @@ function drawPanel(m, o, st = '') {
     x.beginPath(); x.moveTo(0, -s); x.lineTo(s * .8, -s * .1); x.lineTo(s * .3, -s * .1); x.lineTo(s * .3, s); x.lineTo(-s * .3, s); x.lineTo(-s * .3, -s * .1); x.lineTo(-s * .8, -s * .1); x.closePath(); x.fill(); x.restore();
     rx -= .52 * k;
   }
+  if (o.num == null && (st === 'right' || st === 'wrong')) {      // ✓ / ✗ stamp on answers with no number badge (two-sided cards)
+    const br = Math.min(H * .32, FU * .8), cx = rx - br; x.fillStyle = st === 'right' ? '#13A58A' : '#E5486F';
+    x.beginPath(); x.arc(cx, H / 2, br, 0, 7); x.fill(); x.fillStyle = '#FFFFFF'; x.font = `800 ${br * 1.2}px ${HEADF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(st === 'right' ? '✓' : '✗', cx, H / 2 + br * .06); rx -= br * 2 + .14 * k; if (o.center) lx += br * 2 + .14 * k;
+  }
   if (o.tag) { x.font = `800 ${FU * .62}px ${FONT}`; const tw = x.measureText(o.tag).width + .24 * k; x.fillStyle = '#17142B'; x.beginPath(); x.roundRect(rx - tw, .12 * k, tw, FU * .95, .1 * k); x.fill(); x.fillStyle = '#C6F432'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.tag, rx - tw / 2, .12 * k + FU * .5); }
   const maxW = rx - lx, maxH = H - .2 * k, text = plain(o.text), sub = o.sub ? plain(o.sub) : '';
   x.textAlign = o.center ? 'center' : 'left'; x.textBaseline = 'middle'; x.fillStyle = ink;
@@ -248,14 +253,26 @@ function blockLayout(x, blocks, Wpx, FU, st, availH = 0) {
     else if (b.big != null) { o.px = FU * (b.size || 2.6); h = o.px * 1.1 + FU * .2; }
     else if (b.emoji != null) { o.px = Math.min(FU * 3, Wpx / Math.max(3, String(b.emoji).split(' ').filter(Boolean).length * 1.35)); h = o.px * 1.35; }
     else if (b.facts) {
-      const n = b.facts.length, gap = FU * .4, w = (Wpx - gap * (n - 1)) / n; x.font = `700 ${FU * .8}px ${FONT}`;
+      const n = b.facts.length, gap = FU * .4, w = (Wpx - gap * (n - 1)) / n; x.font = `700 ${FU * .92}px ${FONT}`;
       o.cells = b.facts.map(f => wrapLines(x, plain(f[1]), w - FU * .5)); o.w = w; o.gap = gap;
-      h = FU * 1.7 + Math.max(...o.cells.map(c => c.length)) * FU * .8 * 1.25 + FU * .9;
+      h = FU * 1.95 + Math.max(...o.cells.map(c => c.length)) * FU * .92 * 1.28 + FU * 1.05;
     }
     else if (b.rows) {
       x.font = `600 ${FU * .92}px ${FONT}`; const aw = Wpx * (b.split || .36);
       o.rows = b.rows.map(r => { x.font = `800 ${FU * .88}px ${FONT}`; const A = wrapLines(x, plain(r[0]), aw - FU * .4); x.font = `600 ${FU * .92}px ${FONT}`; const B = wrapLines(x, plain(r[1]), Wpx - aw); return { A, B, h: Math.max(A.length * FU * .88 * 1.28, B.length * FU * .92 * 1.3) + FU * .35 }; });
       o.aw = aw; h = o.rows.reduce((s, r) => s + r.h, 0);
+    }
+    else if (b.pairs) {       // Compare screens: left the line, an arrow, right the better version (and "You wrote" under it)
+      const aw = (Wpx - FU * 1.6) * .42, bw = Wpx - FU * 1.6 - aw, ip = FU * .45, lA = FU * 1.0 * 1.3, lB = FU * 1.0 * 1.32;
+      o.aw = aw; o.bw = bw; o.ip = ip; o.hh = FU * .66 * 1.6;
+      o.rows = b.pairs.map((p, i) => {
+        x.font = `${b.mono ? 700 : 600} ${FU}px ${b.mono ? MONO : FONT}`; const A = wrapLines(x, plain(p[0]), aw - ip * 2);
+        x.font = `800 ${FU}px ${FONT}`; const B = wrapLines(x, plain(p[1]), bw - ip * 2);
+        x.font = `600 ${FU * .82}px ${FONT}`; const M = b.mine[i] ? wrapLines(x, 'You wrote: ' + plain(b.mine[i]), bw - ip * 2) : [];
+        const hb = B.length * lB + M.length * FU * .82 * 1.3 + (M.length ? FU * .2 : 0);
+        return { A, B, M, h: Math.max(A.length * lA, hb) + ip * 2 };
+      });
+      h = o.hh + o.rows.reduce((t, r) => t + r.h + FU * .35, 0);
     }
     else if (b.chips) { const cf = FU * (b.size || 1); x.font = `800 ${cf * .9}px ${FONT}`; let cx = 0, rows = 1; for (const c of b.chips) { const w = x.measureText(c[0]).width + cf * .9; if (cx + w > Wpx && cx > 0) { rows++; cx = 0; } cx += w + cf * .3; } h = rows * cf * 1.55 + FU * .2; }
     else if (b.bars) { h = b.bars.length * FU * 1.5 + FU * .2; }
@@ -291,14 +308,31 @@ function drawBoard(m, blocks, style = 'paper', align) {
     else if (b.facts) {
       b.facts.forEach((f, i) => {
         const X = pad + i * (o.w + o.gap); x.fillStyle = style === 'screen' ? 'rgba(255,255,255,.08)' : '#F1EFF9'; x.beginPath(); x.roundRect(X, Y, o.w, o.h - FU * .2, .12 * k); x.fill();
-        x.fillStyle = style === 'screen' ? '#C6F432' : acc; x.font = `800 ${FU * 1.45}px ${HEADF}`; x.textAlign = 'center'; x.fillText(plain(f[0]), X + o.w / 2, Y + FU * 1.05);
-        x.fillStyle = S.ink; x.font = `700 ${FU * .8}px ${FONT}`; o.cells[i].forEach((l, j) => x.fillText(l, X + o.w / 2, Y + FU * 2.1 + j * FU * .8 * 1.25));
+        x.fillStyle = style === 'screen' ? '#C6F432' : acc; x.font = `800 ${FU * 1.5}px ${HEADF}`; x.textAlign = 'center'; x.fillText(plain(f[0]), X + o.w / 2, Y + FU * 1.2);
+        x.fillStyle = S.ink; x.font = `700 ${FU * .92}px ${FONT}`; o.cells[i].forEach((l, j) => x.fillText(l, X + o.w / 2, Y + FU * 2.4 + j * FU * .92 * 1.28));
       });
     }
     else if (b.rows) {
       let yy = Y; o.rows.forEach(r => { x.fillStyle = acc; x.font = `800 ${FU * .88}px ${FONT}`; r.A.forEach((l, j) => x.fillText(l, pad, yy + FU * .88 * 1.28 * (j + .5)));
         x.fillStyle = S.ink; x.font = `600 ${FU * .92}px ${FONT}`; r.B.forEach((l, j) => x.fillText(l, pad + o.aw, yy + FU * .92 * 1.3 * (j + .5)));
         yy += r.h; x.fillStyle = style === 'screen' ? 'rgba(255,255,255,.1)' : 'rgba(23,20,43,.08)'; x.fillRect(pad, yy - FU * .18, Wpx, 2); });
+    }
+    else if (b.pairs) {
+      const ax = pad + o.aw, bx = ax + FU * 1.6, lA = FU * 1.3, lB = FU * 1.32, dark = style === 'screen';
+      x.font = `800 ${FU * .66}px ${FONT}`; x.fillStyle = dark ? '#B9B3E8' : S.mute; x.fillText(plain(b.heads[0]).toUpperCase(), pad + o.ip, Y + o.hh * .45);
+      x.fillStyle = acc; x.fillText(plain(b.heads[1]).toUpperCase(), bx + o.ip, Y + o.hh * .45);
+      let yy = Y + o.hh;
+      o.rows.forEach(r => {
+        x.fillStyle = dark ? 'rgba(255,255,255,.07)' : '#F1EFF9'; x.beginPath(); x.roundRect(pad, yy, o.aw, r.h, .12 * k); x.fill();
+        x.fillStyle = dark ? 'rgba(198,244,50,.13)' : '#EEF9D8'; x.beginPath(); x.roundRect(bx, yy, o.bw, r.h, .12 * k); x.fill();
+        x.fillStyle = dark ? '#C9C4EC' : '#5C5878'; x.font = `${b.mono ? 700 : 600} ${FU}px ${b.mono ? MONO : FONT}`;
+        const ya = yy + (r.h - r.A.length * lA) / 2; r.A.forEach((l, j) => x.fillText(l, pad + o.ip, ya + lA * (j + .5)));
+        x.fillStyle = acc; x.font = `800 ${FU * 1.2}px ${FONT}`; x.textAlign = 'center'; x.fillText('→', ax + FU * .8, yy + r.h / 2); x.textAlign = 'left';
+        x.fillStyle = dark ? '#FFFFFF' : S.ink; x.font = `800 ${FU}px ${FONT}`;
+        r.B.forEach((l, j) => x.fillText(l, bx + o.ip, yy + o.ip + lB * (j + .5)));
+        if (r.M.length) { x.fillStyle = dark ? '#B9B3E8' : S.mute; x.font = `600 ${FU * .82}px ${FONT}`; const y0 = yy + o.ip + r.B.length * lB + FU * .2; r.M.forEach((l, j) => x.fillText(l, bx + o.ip, y0 + FU * .82 * 1.3 * (j + .5))); }
+        yy += r.h + FU * .35;
+      });
     }
     else if (b.chips) {
       const FU0 = FU; { const FU = FU0 * (b.size || 1);
@@ -319,21 +353,22 @@ function drawBoard(m, blocks, style = 'paper', align) {
 const measureBlocks = (blocks, wU, FU) => { mctx.save(); const r = blockLayout(mctx, blocks, (wU - .52) * 100, FU * 100, BST.paper).H / 100 + .52; mctx.restore(); return r; };
 
 /* ---- Turbo's speech bubble, typed word by word ---- */
-function layWords(m, text, padU, tailU) {
+function layWords(m, text, padU, tailU, up) {       // up: the tail is on the top edge (Turbo's strip), not the left
   const { x, k, cv } = m.userData, px = ST.FU * k, font = `700 ${px}px ${FONT}`; x.font = font;
-  const maxW = cv.width - (padU * 2 + tailU) * k, sp = x.measureText(' ').width, lh = px * 1.3, ws = [];
+  const maxW = cv.width - (padU * 2 + (up ? 0 : tailU)) * k, sp = x.measureText(' ').width, lh = px * 1.3, ws = [];
   let line = 0, cx = 0;
   for (const para of String(text).split('\n')) { for (const w of para.split(/\s+/).filter(Boolean)) { const ww = x.measureText(w).width; if (cx > 0 && cx + ww > maxW) { line++; cx = 0; } ws.push({ w, x: cx, line }); cx += ww + sp; } line++; cx = 0; }
-  const top = (cv.height - line * lh) / 2 + lh / 2;
-  for (const q of ws) { q.x += (padU + tailU) * k; q.y = top + q.line * lh; }
+  const top = (cv.height - (up ? tailU * k : 0) - line * lh) / 2 + lh / 2 + (up ? tailU * k : 0);
+  for (const q of ws) { q.x += (padU + (up ? 0 : tailU)) * k; q.y = top + q.line * lh; }
   return { ws, font, n: line };
 }
 function drawBubble(m, lay, n, o = {}) {
-  const { x, cv, t, k } = m.userData, W = cv.width, H = cv.height, tl = o.tail ? .22 * k : 0;
+  const { x, cv, t, k } = m.userData, W = cv.width, H = cv.height, up = o.tail === 'up', tl = o.tail && !up ? .22 * k : 0, tu = up ? .22 * k : 0;
   x.clearRect(0, 0, W, H);
   x.fillStyle = o.mood === 'ok' ? '#E8FBD0' : o.mood === 'bad' ? '#FFE3EA' : '#FFFFFF';
-  x.beginPath(); x.roundRect(tl, 0, W - tl, H, Math.min(H / 2, .3 * k)); x.fill();
-  if (o.tail) { x.beginPath(); x.moveTo(tl + 1, H - .62 * k); x.lineTo(0, H - .22 * k); x.lineTo(tl + .36 * k, H - .3 * k); x.closePath(); x.fill(); }
+  x.beginPath(); x.roundRect(tl, tu, W - tl, H - tu, Math.min((H - tu) / 2, .3 * k)); x.fill();
+  if (up) { const tx = W - (o.tailX ?? .9) * k; x.beginPath(); x.moveTo(tx - .3 * k, tu + 1); x.lineTo(tx + .12 * k, 0); x.lineTo(tx + .14 * k, tu + 1); x.closePath(); x.fill(); }   // points up at Turbo on the board's corner
+  else if (o.tail) { x.beginPath(); x.moveTo(tl + 1, H - .62 * k); x.lineTo(0, H - .22 * k); x.lineTo(tl + .36 * k, H - .3 * k); x.closePath(); x.fill(); }
   if (o.dim) { x.fillStyle = 'rgba(255,255,255,.0)'; }
   x.fillStyle = o.mood === 'bad' ? '#7A1A34' : '#17142B'; x.font = lay.font; x.textAlign = 'left'; x.textBaseline = 'middle';
   for (let i = 0; i < Math.min(n, lay.ws.length); i++) { const q = lay.ws[i]; x.fillText(q.w, q.x, q.y); }
@@ -420,17 +455,17 @@ function layoutStage() {
   if (!ST.noStrip) addStrip();
   const inner = ST.rows.filter(r => r.role !== 'strip'), strip = ST.rows.find(r => r.role === 'strip');
   let FU = ST.FU, hs, hi;
-  const meas = () => { hi = inner.map(r => r.measure(FU)); hs = strip ? strip.measure(FU) : 0; return hs + (strip ? GAP * 2 : 0) + hi.reduce((a, b) => a + b, 0) + GAP * Math.max(0, hi.length - 1) + PAD * 2; };
+  const meas = () => { hi = inner.map(r => r.measure(FU)); hs = strip ? strip.measure(FU) : 0; return hs + (strip ? GAP : 0) + hi.reduce((a, b) => a + b, 0) + GAP * Math.max(0, hi.length - 1) + PAD * 2; };
   const SW = { 7: 5, 14: 4, 21: 2.5, 28: 6 }[L3.stationDay], XW = !P && SW ? 2.6 + SW + .3 : 0;     // room for the station beside the board
-  const fitPPU = H => Math.min((R.x1 - R.x0) / (W + PADX * 2 + .6 + XW), (R.y1 - R.y0) / (H + .4));
+  const fitPPU = H => Math.min((R.x1 - R.x0) / (W + PADX * 2 + .6 + XW), (R.y1 - R.y0) / (H + .4 + perchH() * .92));      // Turbo on the corner is part of the picture
   let H = meas(); const tgt = P ? 16.5 : 18.5;
   const tune = () => { FU = clamp(tgt / fitPPU(H), ST.FU0 * .82, ST.FU0 * 1.5); ST.FU = FU; H = meas(); };
   ST.FU0 = FU; tune();
   if (!P && !XW) for (let it = 0; it < 3; it++) {      // wide screens: a wider board, so tall screens don't shrink the text
-    const w2 = clamp((H + .4) * (R.x1 - R.x0) / (R.y1 - R.y0) * .9 - PADX * 2 - .6, W0, 17);
+    const w2 = clamp((H + .4 + perchH() * .92) * (R.x1 - R.x0) / (R.y1 - R.y0) * .9 - PADX * 2 - .6, W0, 17);
     if (Math.abs(w2 - W) < .4) break; W = ST.W = w2; H = meas(); tune();
   }
-  const boardB = strip ? hs + GAP * 2 : 0;
+  const boardB = 0;      // Turbo's strip is now inside the board, at the top
   // review games on a wide screen: the board stands beside its station, so the ramp / cones / light / screen stay in view
   const side = !P && SW ? W / 2 + PADX + 2.6 + SW / 2 : 0;
   const sg = L3.stationDay === 21 ? -1 : 1;     // the traffic light stands by the road: its board goes over the road, away from the trees
@@ -444,12 +479,13 @@ function layoutStage() {
   const trim = new THREE.Mesh(new THREE.BoxGeometry(W + PADX * 2, .05, .05), new THREE.MeshBasicMaterial({ color: L3.c, toneMapped: false })); trim.position.set(0, H - .02, -.03); BB.push(trim);
   for (const o of BB) ST.g.add(o);
   let y = H - PAD;
+  if (strip) { y -= hs; strip.y = y; strip.h = hs; strip.build(y, hs, FU); y -= GAP; }
   inner.forEach((r, i) => { y -= hi[i]; r.y = y; r.h = hi[i]; r.build(y, hi[i], FU); y -= GAP; });
-  if (strip) { strip.y = 0; strip.h = hs; strip.build(0, hs, FU); }
+  perchTurbo(W, H, PADX);
   const mainRows = inner.filter(r => r.role === 'main');
   if (mainRows.length) ST.mainRect = { y0: Math.min(...mainRows.map(r => r.y)), y1: Math.max(...mainRows.map(r => r.y + r.h)) };
   ST.H = H; ST.boardB = boardB;
-  ST.bounds = { x0: side && sg < 0 ? -side - SW / 2 - .3 : -W / 2 - PADX - .3, x1: side && sg > 0 ? side + SW / 2 + .3 : W / 2 + PADX + .3, y0: -.05, y1: Math.max(H, side ? (L3.stationDay === 28 ? 6.6 : 4.4) : 0) + .3 }; frameCam(ST.bounds);
+  ST.bounds = { x0: side && sg < 0 ? -side - SW / 2 - .3 : -W / 2 - PADX - .3, x1: side && sg > 0 ? side + SW / 2 + .3 : W / 2 + PADX + .3, y0: -.05, y1: Math.max(H + .06 + perchH() * .92, side ? (L3.stationDay === 28 ? 6.6 : 4.4) : 0) + .3 }; frameCam(ST.bounds);
 }
 function frameCam(b) {
   const P = portrait(), R = rectPx(), fov = P ? 50 : 40;
@@ -463,9 +499,25 @@ function frameCam(b) {
 const own = (o, parent) => { (parent || ST.main).add(o); return o; };
 function tap(obj, fn) { ST.taps.push({ obj, fn }); }
 function worldYaw() { const q = new THREE.Quaternion(); ST.g.getWorldQuaternion(q); return new THREE.Euler().setFromQuaternion(q, 'YXZ').y; }
-function placeTurbo(x, h, zoff = .55, turn = .28) {
+function placeTurbo(x, h, zoff = .55, turn = .28, y = 0) {
   const sc = h / 2.06; turbo.visible = true; turbo.scale.setScalar(sc); turbo.userData.lessonScale = sc;
-  turbo.position.copy(ST.g.localToWorld(V(x, 0, zoff))); turbo.rotation.y = worldYaw() + turn;
+  turbo.position.copy(ST.g.localToWorld(V(x, y, zoff))); turbo.rotation.y = worldYaw() + turn;
+  turbo.userData.perch = turbo.position.clone(); turbo.userData.perchRy = turbo.rotation.y;
+}
+/* Turbo sits on the top-right corner of the board, peeking down at the question (owner: not bottom-left) */
+const perchH = () => ST.P ? 1.1 : 1.35;
+function perchTurbo(W, H, PADX) { const th = perchH(); placeTurbo(W / 2 + PADX - th * .5, th, .32, -.38, H + .06); }
+/* a right / wrong answer: Turbo hops for joy or shakes his head. Several paints in one tap = one reaction, and a wrong one wins */
+let reactQ = null;
+function turboReact(ok) {
+  if (reactQ) { reactQ.ok = reactQ.ok && ok; return; }
+  reactQ = { ok }; setTimeout(() => {
+    const r = reactQ; reactQ = null; const u = turbo.userData; if (!ST || !u.perch || reduced) return;
+    const p = u.perch.clone(), ry = u.perchRy, sc = u.lessonScale || 1;
+    u.mood = r.ok ? 'happy' : 'oops';
+    if (r.ok) tween(520, k => { turbo.position.y = p.y + Math.abs(Math.sin(k * Math.PI * 2)) * .45 * (1 - k * .4); const q = Math.sin(k * Math.PI * 2) * .1; turbo.scale.set(sc * (1 + q * .3), sc * (1 - Math.abs(q) * .4), sc * (1 + q * .3)); }, () => { turbo.position.y = p.y; turbo.scale.setScalar(sc); });
+    else tween(560, k => { turbo.rotation.y = ry + Math.sin(k * Math.PI * 5) * .42 * (1 - k); }, () => { turbo.rotation.y = ry; });
+  }, 0);
 }
 
 /* ---- rows ---- */
@@ -487,8 +539,6 @@ function panels(items, cfg = {}) {
     if (ST.P) return n >= 4 && short ? 2 : 1;
     return n <= 3 ? n : n === 4 ? 2 : 3;
   };
-  if (cfg.lanes) items.forEach((o, i) => { o.arrow = n > 1 ? lerp(-.75, .75, i / (n - 1)) : 0; });
-  if (cfg.lr) items.forEach((o, i) => { o.arrow = i ? Math.PI / 2 : -Math.PI / 2; });
   items.forEach((o, i) => { if (o.num === undefined && cfg.nums !== false) o.num = i + 1; });
   addRow('main', FU => { const c = cols(), pw = (ST.W - (c - 1) * GAP) / c; hd.ph = Math.max(...items.map(o => panelH(o, pw, FU))); const r = Math.ceil(n / c); return r * hd.ph + (r - 1) * GAP; },
     (y, hh) => {
@@ -500,7 +550,7 @@ function panels(items, cfg = {}) {
       });
       hd.rect = { y0: y, y1: y + hh, rows };
     });
-  hd.paint = (i, st) => { hd.st[i] = st; if (hd.objs[i]) { drawPanel(hd.objs[i], items[i], st); if (st && st !== 'dim' && !reduced) { const m = hd.objs[i]; tween(220, k => m.scale.setScalar(1 + Math.sin(k * Math.PI) * .05)); } } };
+  hd.paint = (i, st) => { hd.st[i] = st; if (st === 'right' || st === 'wrong') turboReact(st === 'right'); if (hd.objs[i]) { drawPanel(hd.objs[i], items[i], st); if (st && st !== 'dim' && !reduced) { const m = hd.objs[i]; tween(220, k => m.scale.setScalar(1 + Math.sin(k * Math.PI) * .05)); } } };
   hd.text = (i, t2, sub) => { items[i].text = t2; if (sub !== undefined) items[i].sub = sub; hd.paint(i, hd.st[i]); };
   hd.all = st => items.forEach((_, i) => hd.paint(i, st));
   if (cfg.keys !== false && cfg.onTap) addKeys(k => { const i = +k - 1; if (k >= '1' && k <= '9' && i < n) { cfg.onTap(i); return true; } });
@@ -545,16 +595,15 @@ function gauge(g, o = {}) {
 /* Turbo's chat (info / wrap): Turbo on the left, bubbles stacked on the right, newest at the bottom next to his face */
 function chat(lines, o = {}) {
   const hd = { lines: lines.map(l => ({ html: l, text: plain(l) })), shown: 0 };
-  const geo = FU => { const P = ST.P, tw = P ? 1.45 : 2.2, bw = P ? ST.W - tw - .1 : Math.min(7.6, ST.W - tw - .3); return { tw, bw, hs: hd.lines.map(l => bubbleH(l.text, bw, FU, .22)) }; };
+  const geo = FU => { const P = ST.P, tw = 0, bw = P ? ST.W : Math.min(8.4, ST.W); return { tw, bw, hs: hd.lines.map(l => bubbleH(l.text, bw, FU, 0)) }; };     // Turbo sits on the board's corner (perchTurbo), so the bubbles get the full width
   addRow('chat', FU => {
     const g = geo(FU), cap = ST.P ? FU * 22 : FU * 17;
     let best = 0; for (let i = 0; i < g.hs.length; i++) { let s = 0; for (let j = i; j < g.hs.length; j++) { s += g.hs[j] + (j > i ? GAP : 0); if (s > cap) break; best = Math.max(best, s); } }
-    hd.areaH = Math.max(best, g.hs[0] || 0, o.minH ? o.minH(FU) : 0); return Math.max(hd.areaH, g.tw * 1.05);
+    hd.areaH = Math.max(best, g.hs[0] || 0, o.minH ? o.minH(FU) : 0); return hd.areaH;
   }, (y, hh, FU) => {
-    const g = geo(FU), x0 = ST.P ? -ST.W / 2 : -(g.tw + g.bw + .1) / 2;
-    hd.y = y; hd.top = y + hh; hd.bx = x0 + g.tw + .1 + g.bw / 2;
-    placeTurbo(x0 + g.tw * .48, Math.min(g.tw * 1.05, hh), .5, .32);
-    hd.ms = hd.lines.map((l, i) => { const m = plane(g.bw, g.hs[i]); m.visible = false; own(m); m.userData.lay = layWords(m, l.text, .22, .22); return m; });
+    const g = geo(FU);
+    hd.y = y; hd.top = y + hh; hd.bx = 0;
+    hd.ms = hd.lines.map((l, i) => { const m = plane(g.bw, g.hs[i]); m.visible = false; own(m); m.userData.lay = layWords(m, l.text, .22, 0); return m; });
   });
   hd.restack = (anim) => {
     let yy = hd.y;
@@ -576,12 +625,12 @@ function chat(lines, o = {}) {
       if (j > 0) drawBubble(hd.ms[j - 1], hd.ms[j - 1].userData.lay, 1e9, {});
       hd.shown = j + 1; hd.restack(true); onStep && onStep(j);
       turbo.userData.wave = 1.5;
-      cur = typer(n => drawBubble(m, lay, n, { tail: true }), lay.ws.length, lay.ws.map(q => q.w), hd.lines[j].html, true);
+      cur = typer(n => drawBubble(m, lay, n, {}), lay.ws.length, lay.ws.map(q => q.w), hd.lines[j].html, true);
       cur.done.then(() => setTimeout(step, reduced ? 0 : 280));
     };
     step();
     return { get busy() { return !fin; }, tapSkip() { if (cur) cur.skip(); },
-      skipAll() { if (fin) return; i = hd.lines.length; if (cur) cur.skip(); Voice.stop(); hd.ms.forEach((m, j) => drawBubble(m, m.userData.lay, 1e9, { tail: j === hd.lines.length - 1 })); hd.shown = hd.lines.length; hd.restack(false); onStep && onStep(hd.lines.length - 1); finish(); } };
+      skipAll() { if (fin) return; i = hd.lines.length; if (cur) cur.skip(); Voice.stop(); hd.ms.forEach(m => drawBubble(m, m.userData.lay, 1e9, {})); hd.shown = hd.lines.length; hd.restack(false); onStep && onStep(hd.lines.length - 1); finish(); } };
   };
   ST.chatHd = hd;
   return hd;
@@ -589,10 +638,8 @@ function chat(lines, o = {}) {
 /* the strip at the bottom: Turbo on the road + his bubble (the guide line and feedback) */
 function addStrip() {
   const hd = {};
-  addRow('strip', FU => Math.max(ST.P ? 1.1 : 1.1, FU * 3.8), (y, hh, FU) => {
-    const W = ST.W, tw = hh * .9, x0 = -W / 2;
-    placeTurbo(x0 + tw * .5, hh * .98, .55, .35);
-    hd.bw = W - tw - .1; hd.bh = hh * .96; hd.bx = x0 + tw + .1 + hd.bw / 2; hd.y0 = y; hd.FU = FU; hd.ready = true;
+  addRow('strip', FU => FU * (ST.s && ST.s.guide ? 2.1 : 1.3) + .52, (y, hh, FU) => {      // at the TOP of the board: the bubble hangs from Turbo on the corner above it
+    const W = ST.W; hd.bw = Math.min(W, ST.P ? W : Math.max(7, W * .72)); hd.bh = hh; hd.bx = W / 2 - hd.bw / 2; hd.top = y + hh; hd.FU = FU; hd.ready = true;
     if (hd.pending) hd.say(...hd.pending);
   });
   hd.say = (text, mood, voiceText, quiet) => {
@@ -601,11 +648,14 @@ function addStrip() {
     turbo.userData.mood = mood === 'ok' ? 'happy' : mood === 'bad' ? 'oops' : null;
     if (hd.m) { ST.g.remove(hd.m); disposeTree(hd.m); hd.m = null; }
     if (!text) return;
-    const t2 = plain(text), bh = Math.min(hd.bh, bubbleH(t2, hd.bw, hd.FU, .22));
-    hd.m = plane(hd.bw, bh); hd.m.position.set(hd.bx, hd.y0 + Math.max(bh / 2, hd.bh * .55), .3); ST.g.add(hd.m);
-    const lay = layWords(hd.m, t2, .22, .22);
+    const t2 = plain(text);
+    mctx.font = `700 ${hd.FU * 100}px ${FONT}`; const one = Math.max(...t2.split('\n').map(l => mctx.measureText(l).width)) / 100 + .5;
+    const bw = clamp(one, 2.6, hd.bw), bh = bubbleH(t2, bw, hd.FU, 0) + .22, bx = ST.W / 2 - bw / 2;      // as wide as the line, right under Turbo; a long line may hang a little lower
+    hd.m = plane(bw, bh); hd.m.position.set(bx, hd.top - bh / 2, .3); ST.g.add(hd.m);
+    const lay = layWords(hd.m, t2, .22, .22, true), tx = (ST.W / 2 + .22 - perchH() * .5) - (bx - bw / 2);   // tail under Turbo
+    hd.m.userData.tailX = bw - tx;
     turbo.userData.wave = 1.2;
-    hd.ty = typer(n => drawBubble(hd.m, lay, n, { tail: true, mood }), lay.ws.length, lay.ws.map(q => q.w), voiceText || text, !quiet);
+    const bm = hd.m; hd.ty = typer(n => drawBubble(bm, lay, n, { tail: 'up', tailX: bm.userData.tailX, mood }), lay.ws.length, lay.ws.map(q => q.w), voiceText || text, !quiet);
     if (!reduced) tween(200, k => hd.m.scale.setScalar(.92 + .08 * k));
   };
   ST.strip = hd;
@@ -649,6 +699,7 @@ function kartHome() {
 }
 /* drive the kart into the lane of the picked exit (lane x in board units, -1..1) */
 function kartLane(f) {
+  return;      // owner (Dec 2026): the kart no longer drives to the picked answer; the sign stamps ✓ / ✗ and Turbo reacts (turboReact)
   if (!ST) return;
   const tgt = ST.g.localToWorld(V(f * Math.min(2.6, ST.W * .38), 0, -1.8)), x0 = car.x, z0 = car.z, h0 = car.h, h1 = Math.atan2(tgt.x - x0, tgt.z - z0);
   L3.kartOut = true; T.audioInit(); const tok = ++L3.kTok;
@@ -680,7 +731,7 @@ const R3 = {};
 const laterBlocks = s => {
   const b = [];
   if (s.facts) b.push({ facts: s.facts });
-  if (s.pairs) { const mine = L3.data.rewrites || []; s.pairs.forEach((p, i) => { b.push({ p: (s.pairLabel || 'Fixed') + ': “' + plain(p[0]) + '”', bold: true }); if (mine[i]) b.push({ p: 'You: ' + mine[i] }); b.push({ note: 'Example: ' + plain(p[1]) }); }); }
+  if (s.pairs) b.push({ pairs: s.pairs, mine: L3.data.rewrites || [], heads: [s.pairLabel || 'Stuck thought', s.pairRight || 'Growth version, with a next step'], mono: !!s.pairMono });
   if (s.note) b.push({ note: s.note });
   return b.length ? b : null;
 };
@@ -705,7 +756,8 @@ R3.info = (s, a) => {
   const later = laterBlocks(s), label = s.cta || 'Continue';
   a.header(s.kicker, s.title || '');
   let vis = null;
-  if (s.visual || later) vis = a.board(FU => Math.max(s.visual ? FU * (a.P ? 6.4 : 7.2) : 0, later ? measureBlocks(later, ST.W, FU) : 0), 'screen');
+  const laterAll = later && (s.pairs || !s.visual || s.visual === 'curve' ? later : [{ emoji: s.visual[s.visual.length - 1] }, ...later]);   // what the board shows at the end
+  if (s.visual || later) vis = a.board(FU => Math.max(s.visual ? FU * (a.P ? 6.4 : 7.2) : 0, later ? measureBlocks(laterAll, ST.W, FU) : 0), 'screen');
   const ch = a.chat(lines);
   a.done({ noStrip: true });
   const curSteps = [['c1', 'c3'], ['c2', 'c4'], ['c5'], ['c6']];
@@ -716,7 +768,7 @@ R3.info = (s, a) => {
     if (vis.k === k) return; vis.k = k; vis.draw([{ emoji: s.visual[k] }]); vis.pop();
   };
   if (vis && !s.visual && later) vis.draw([{ note: ' ' }]);
-  const showLater = () => { if (later && vis) { vis.draw(s.visual && s.visual !== 'curve' ? [{ emoji: s.visual[s.visual.length - 1], }, ...later] : later); vis.pop(); } const b = mainBtn(); if (b) b.innerHTML = label + (T.coarse ? '' : '<kbd>Enter</kbd>'); };
+  const showLater = () => { if (later && vis) { vis.draw(laterAll); vis.pop(); } const b = mainBtn(); if (b) b.innerHTML = label + (T.coarse ? '' : '<kbd>Enter</kbd>'); };
   const t = ch.play(showLater, visAt);
   bar([{ label: lines.length > 1 ? 'Skip ▸▸' : label, cls: 'main', kbd: 'Enter', fn: () => { if (t.busy) { t.skipAll(); return; } next(); } }]);
   a.tapAny(() => t.tapSkip());
@@ -818,7 +870,7 @@ R3.commit = (s, a) => {
 /* two-sided cards one at a time (tf, swipe, sort, lightning): the card on the sign, the two sides are lanes left and right */
 function sidesGame(a, cfg) {
   const hd = a.header(cfg.kicker, cfg.first, { texts: cfg.texts, kick: true });
-  const pn = a.panels(cfg.labels.map((l, i) => ({ text: l, num: i ? '→' : '←' })), { lr: true, cols: 2, nums: false, onTap: i => cfg.pick(i) });
+  const pn = a.panels(cfg.labels.map(l => ({ text: l, center: true })), { lr: true, cols: 2, nums: false, onTap: i => cfg.pick(i) });
   return { hd, pn };
 }
 R3.tf = (s, a) => {
@@ -846,7 +898,7 @@ R3.tf = (s, a) => {
 R3.swipe = (s, a) => {
   const cards = s.cards, n = cards.length; let k = 0, right = 0, busy = false; const res = [];
   const { hd, pn } = sidesGame(a, { kicker: (s.kicker || 'Swipe it') + ' · 1 / ' + n, first: cards[0][0], texts: [s.title, ...cards.map(c => c[0] + ' ' + c[2])], labels: s.sides, pick: i => decide(i) });
-  a.done(); bar([]); hint(T.coarse ? 'Tap a side, or swipe the sign' : 'Tap a side, or press ← →');
+  a.done(); bar([]); hint(T.coarse ? 'Tap a side, or swipe the sign' : 'Click a side');
   ST.swipe = dx => decide(dx > 0 ? 1 : 0);
   const decide = side => {
     if (busy) return; busy = true; const c = cards[k], ok = side === c[1];
