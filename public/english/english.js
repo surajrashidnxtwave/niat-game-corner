@@ -530,7 +530,7 @@ function openGame(game, opt){
   const req = game === 'vault' ? { action: 'vault', op: 'get', token: ME.token } : { action: 'roundstart', game, token: ME.token, lv: opt.lv, n: opt.n };
   const go = () => api('/api/english', req, 10000).then(r => {
     if (!GP || !G) return;
-    if (r.status === 409) { closeGame(); toast('Do the level check first.'); return; }
+    if (r.status === 409) { closeGame(); if (typeof inWorld === 'function' && inWorld()) { openCheck(); return; } toast('Do the level check first.'); return; }   // 3D world: a park spot before the level check opens the check
     if (r.status !== 200 || !r.j.ok) return gfail(null, () => { gload('Trying again…'); go(); });
     if (r.j.closed) return gfail('Adda’s closed for today. Great work! Your Word Vault is still open.');
     if (r.j.already) return gfail('You’ve done today’s Word Groups. A new puzzle comes tomorrow!');
@@ -1718,7 +1718,9 @@ function reset(){ flush(true); playing = false; pend = 0; EA = null; OPEN = null
 window.Adda = {
   render, leave, reset, sync, profile, isOpen: () => OPEN === true,
   // test accounts only: jump straight into a game, e.g. Adda.open('express', 6) or Adda.open('groups', 0, 12) for puzzle #12
-  open(game, lv, n){ if (!tester()) return 'Test accounts only'; openGame(game, { lv, n }); return 'Opening ' + game; },
+  open(game, lv, n){
+    if (!tester()) { if (!(typeof inWorld === 'function' && inWorld())) return 'Test accounts only'; lv = n = undefined; }   // 3D world park spots open a game; level/puzzle jumps stay test-only
+    openGame(game, { lv, n }); return 'Opening ' + game; },
   _state: st, _todaySecs: todaySecs,
   // the sidebar Feedback page rates English Adda with the same lines and questions; played = games played today
   fb: { stars: ADDA_STARS, sets: ADDA_SETS, played: () => rateRec().games.map(id => (gameOf(id) || {}).name).filter(Boolean).slice(0, 8) },

@@ -4,7 +4,8 @@
    Anyone who is not logged in with a DEMO account is sent to the normal app. */
 (function () {
   let me = null; try { me = JSON.parse(localStorage.getItem('bg_auth')); } catch (e) {}
-  if (!me || me.pilot !== 'DEMO') { location.replace('/'); return; }
+  if (!me || !/^(DEMO$|CDU )/.test(me.pilot || '')) {   // world batches: DEMO + CDU (same rule as index.html worldBatch)
+  location.replace('/'); return; }
   try { localStorage.setItem('gc_user_v1', JSON.stringify({ id: me.roll, name: me.name, at: Date.now() })); } catch (e) {}
   const page = () => location.pathname.split('/').pop() || 'index.html';
   window.GCW = {

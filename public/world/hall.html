@@ -331,7 +331,9 @@ const G = [
   ['robot-path','Robot Path','planning','🛤️','Plan the robot\'s moves before it starts.'],
 ].map(([id, name, skill, ic, desc]) => ({ id, name, skill, ic, desc }));
 const GI = Object.fromEntries(G.map(g => [g.id, g]));
-const UNLOCKED = new Set(['word-spread','beat-the-7','missing-link','link-grid','recall-rebuild','back-track','symbol-sprint','color-clash','fallacy-hunt','argue-back','trust-or-check','source-check','rule-switch','robot-path']);
+// real lock state: index.html worldSnap() writes every game with its lock state to gc_world_me (test accounts: all open)
+const SNAP_GAMES = (() => { try { const s = JSON.parse(localStorage.getItem('gc_world_me')); return s && Array.isArray(s.games) && s.games.length ? s.games : null; } catch { return null; } })();
+const UNLOCKED = SNAP_GAMES && window.GCW ? new Set(SNAP_GAMES.filter(g => !g.locked).map(g => g.id)) : new Set(['word-spread','beat-the-7','missing-link','link-grid','recall-rebuild','back-track','symbol-sprint','color-clash','fallacy-hunt','argue-back','trust-or-check','source-check','rule-switch','robot-path']);
 
 /* ================= pretend progress ================= */
 const KEY = 'gch_state_v3', day = new Date().toISOString().slice(0, 10);

@@ -410,6 +410,7 @@ const day0 = () => isDone(0);
 /* ================= live (demo accounts in the 3D world): real lessons, progress and ratings through /api/drive =================
    Same actions and payloads as drive.js (open, finish, split, rate), so admin data looks the same. The prototype (no GCW) keeps its pretend progress. */
 const LIVE = !!window.GCW, TOKEN = LIVE ? GCW.me.token : null, MEID = LIVE ? GCW.me.id : null;
+const TESTER = !LIVE || GCW.me.pilot === 'DEMO';   // test tools (jump days, next day, fake finishes): test accounts only, never real students (CDU)
 async function api3(body, ms = 10000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
   try {
@@ -1533,7 +1534,8 @@ function jumpTo(d) {
   const p = place(S.at, 1.4); car.x = p.x; car.z = p.z; car.h = p.h; car.vx = car.vz = car.vf = 0; car.i = nearest(p.x, p.z, null).i; parkedAt = d - 1; camH = car.h;
   setFence(true); refreshMarks(); putTurbo(false); refreshDock(); toast(`Jumped: Day ${d} is today`);
 }
-$('b-test').onclick = () => sheetOpen ? closeSheet() : openTools();
+// test tools (jump days, next day, fake finishes) are for test accounts only: real students (CDU) never see them
+if (!TESTER) $('b-test').remove(); else $('b-test').onclick = () => sheetOpen ? closeSheet() : openTools();
 $('b-look').onclick = () => { location.href = 'avatar.html?next=track.html'; };
 
 function weekProgress() {
@@ -1554,7 +1556,7 @@ function refreshDock() {
   }
   $('go-t').textContent = t; $('go-s').textContent = s; $('go').classList.toggle('done', done); $('go-a').textContent = done ? '✓' : '→';
   $('ring-n').textContent = rn; $('ring-fg').style.strokeDashoffset = 119.4 * (1 - ring);
-  $('dock-sub').innerHTML = (S.wait && nextDay() <= BUILT ? '<button class="press" id="b-next">⏭ Next day (test)</button>' : '') + (td !== null && td >= 0 && !RS.best[td] ? '<button class="press skip" id="b-skip">Skip race</button>' : '');
+  $('dock-sub').innerHTML = (TESTER && S.wait && nextDay() <= BUILT ? '<button class="press" id="b-next">⏭ Next day (test)</button>' : '') + (td !== null && td >= 0 && !RS.best[td] ? '<button class="press skip" id="b-skip">Skip race</button>' : '');
   const bn = $('b-next'); if (bn) bn.onclick = nextDayTest;
   const bs = $('b-skip'); if (bs) bs.onclick = () => skipRace(td);
   dock.classList.toggle('hide', sheetOpen || runOpen || manual || mode === 'cut' || mode === 'intro' || !!race);

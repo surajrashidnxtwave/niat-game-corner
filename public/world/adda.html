@@ -1254,7 +1254,7 @@ function openHub() {
     <div class="two"><button class="mid press" id="h-level">🎯 Find your level</button><button class="mid press" id="h-rate" ${canRate ? '' : 'disabled'}>⭐ Rate your day</button></div>
     <div class="note">${S.rated ? `You rated today ${S.rated} stars. Thanks.` : canRate ? 'Tell Mithu how today went.' : 'Rating opens after 3 rounds.'}</div>`);
   const go = $('h-go'); if (go) go.onclick = () => { closeSheet(); startGoal(); };
-  $('h-level').onclick = () => { closeSheet(); openLevel(); };
+  $('h-level').onclick = () => { closeSheet(); if (window.GCW) GCW.go('english', 'adda.html'); else openLevel(); };   // live: the real level check is in the 2D Adda
   $('h-rate').onclick = () => { closeSheet(); openRate(); };
 }
 $('b-look').onclick = () => { location.href = 'avatar.html?next=adda.html'; };

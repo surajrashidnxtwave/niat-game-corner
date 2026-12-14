@@ -413,7 +413,7 @@ $('lg-form').addEventListener('submit', async e => {
   let kept = true; try { localStorage.setItem('bg_auth', JSON.stringify(me)); } catch (x) { kept = false; }
   if (!kept) { location.href = '/#login'; return; }            // storage blocked: the 2D form keeps the login in memory
   try { sessionStorage.setItem('gc_in', '1'); } catch (x) {}
-  const demo = me.pilot === 'DEMO';
+  const demo = /^(DEMO$|CDU )/.test(me.pilot || '');   // 3D world batches (index.html worldBatch)
   if (demo) try { localStorage.setItem('gc_demo_device', '1'); } catch (x) {}   // this browser gets the 3D login next time                            // index.html: inWorld() -> toWorld()
   if (demo) try { ['gc_classic', 'gc_world_back', 'gc_world_open', 'gc_world_snap'].forEach(k => sessionStorage.removeItem(k)); } catch (x) {}
   LG.done = true; LG.name = me.call || String(me.name || '').split(' ')[0] || 'Player 1';

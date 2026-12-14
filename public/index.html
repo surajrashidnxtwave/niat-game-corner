@@ -16,12 +16,12 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('gc_theme')==='dark'?'dark':'light'}catch(e){}</script>
 <style>html.gcw-cover::after{content:'';position:fixed;inset:0;z-index:2147483000;background:#14122A radial-gradient(circle at 50% 46%,#2B2558 0,#14122A 60%)}</style>
-<script>/* Embed mode (batch DEMO only): the 3D hall plays a real game inside a cabinet with /?embed=1#g-<id> in a frame.
+<script>/* Embed mode (3D world batches: DEMO + CDU): the 3D hall plays a real game inside a cabinet with /?embed=1#g-<id> in a frame.
    Only the game shows; the hall hears about answers, saves and leaving (embedPost). Everyone else: nothing changes. */
-try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(a&&a.pilot==='DEMO')document.documentElement.classList.add('gc-demo');if(a&&a.pilot==='DEMO'&&/[?&]embed=1(&|$)/.test(location.search)&&window.parent!==window){window.__gcEmbed=1;document.documentElement.classList.add('gc-embed')}})()}catch(e){}</script>
-<script>/* 3D world (batch DEMO only, see CLAUDE.md): Home is /world/. Go there before the normal page shows anything, and keep the
+try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(a&&/^(DEMO$|CDU )/.test(a.pilot||''))document.documentElement.classList.add('gc-demo');if(a&&/^(DEMO$|CDU )/.test(a.pilot||'')&&/[?&]embed=1(&|$)/.test(location.search)&&window.parent!==window){window.__gcEmbed=1;document.documentElement.classList.add('gc-embed')}})()}catch(e){}</script>
+<script>/* 3D world (batches DEMO + CDU, see CLAUDE.md): Home is /world/. Go there before the normal page shows anything, and keep the
    normal page covered while a world spot opens a real game or lesson (index.html route()/worldOpen() take the cover off). */
-try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(window.__gcEmbed||!a||a.pilot!=='DEMO'||sessionStorage.getItem('gc_classic')==='1')return;
+try{(function(){var a=JSON.parse(localStorage.getItem('bg_auth')||'null');if(window.__gcEmbed||!a||!/^(DEMO$|CDU )/.test(a.pilot||'')||sessionStorage.getItem('gc_classic')==='1')return;
 var h=location.hash.slice(1),back=sessionStorage.getItem('gc_world_back');sessionStorage.setItem('gc_in','1');
 if((h===''||h==='home'||h==='login')&&!back){window.__gcw=1;location.replace('/world/');return}
 if(/^g-/.test(h)||sessionStorage.getItem('gc_world_open')||h===''||h==='home'){document.documentElement.classList.add('gcw-cover');setTimeout(function(){document.documentElement.classList.remove('gcw-cover')},9000)}})()}catch(e){}</script>
@@ -1285,7 +1285,7 @@ html[data-theme="dark"] .hfoot .btn{box-shadow:var(--shadow),inset 0 0 0 1px rgb
 <script src="content/st.js" onerror="0"></script>
 <script src="content/aiq.js" onerror="0"></script>
 <script src="drive/drive.js?v=23" defer></script>
-<script src="english/english.js?v=29" defer></script>
+<script src="english/english.js?v=31" defer></script>
 <script>
 /* ================= core ================= */
 const M = window.Motion || null;
@@ -1593,9 +1593,11 @@ document.addEventListener('click', e => { const b = e.target.closest('.mute'); i
 
 /* ---------- routing ---------- */
 let view = null, curGame = null, cleanup = null;
-/* ===== 3D world: batch DEMO only (review build, Dec 2026). public/world/ is the home screen for demo accounts;
+/* ===== 3D world: batches DEMO + CDU (Dec 2026). public/world/ is the home screen for demo accounts;
    its spots open the real games and lessons here, and "Back to the world" (or Home) returns to the spot. ===== */
-const inWorld = () => !!ME && ME.pilot === 'DEMO';
+/* who gets the 3D world: test batch DEMO + every CDU batch (CDU BATCH -1, -2, ...; rolled out 14 Dec 2026). Test powers stay DEMO only (isDemo). */
+const worldBatch = p => /^(DEMO$|CDU )/.test(p || '');
+const inWorld = () => !!ME && worldBatch(ME.pilot);
 const embedded = () => !!window.__gcEmbed && inWorld();
 function embedPost(m){ if (!embedded()) return; try { parent.postMessage(m, location.origin); } catch(e){} }
 /* inside a hall cabinet the session rating is the hall's own 3D sheet (hall.html rateOpen): this page posts {gc:'rate'} and waits.
@@ -1634,7 +1636,7 @@ function worldUrl(){
 }
 const addaRounds = () => { try { const r = JSON.parse(localStorage.getItem('ea_rate')); return r && r.rounds || 0; } catch(e){ return 0; } };   // english.js rateRec(): rounds saved today
 const worldCover = on => document.documentElement.classList.toggle('gcw-cover', !!on);
-function toWorld(){ worldCover(true); const u = worldUrl(); try { sessionStorage.removeItem('gc_classic'); sessionStorage.removeItem('gc_world_back'); sessionStorage.removeItem('gc_world_open'); sessionStorage.removeItem('gc_world_snap'); } catch(e){} location.href = u; }
+function toWorld(){ worldCover(true); try { worldSnap(); } catch(e){} const u = worldUrl(); try { sessionStorage.removeItem('gc_classic'); sessionStorage.removeItem('gc_world_back'); sessionStorage.removeItem('gc_world_open'); sessionStorage.removeItem('gc_world_snap'); } catch(e){} location.href = u; }
 function worldOpen(){
   let o = null; try { o = JSON.parse(sessionStorage.getItem('gc_world_open')); } catch(e){}
   if (!o) return;
@@ -3568,7 +3570,7 @@ $('join-form').addEventListener('submit', async e => {
   }
   ME = Object.assign({ token: r.j.token }, r.j.student);
   try { localStorage.setItem(AUTH_KEY, JSON.stringify(ME)); } catch(e){}
-  if (ME.pilot === 'DEMO') try { localStorage.setItem('gc_demo_device', '1'); } catch(e){}   // welcome.html shows its 3D login only on demo devices
+  if (worldBatch(ME.pilot)) try { localStorage.setItem('gc_demo_device', '1'); } catch(e){}   // welcome.html shows its 3D login only on demo devices
   SFX.unlock(); SFX.play('levelup');
   location.hash = ''; route();
   toast('Welcome, ' + (ME.call || ME.name.split(' ')[0]) + '! 💪');
