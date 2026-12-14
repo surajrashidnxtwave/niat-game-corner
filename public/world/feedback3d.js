@@ -416,7 +416,8 @@
   function logoutPlan() { return { sync: !!load('bg_v1'), removeLocal: LOGOUT_LOCAL.slice(), removeSession: LOGOUT_SESSION.slice(), to: LOGOUT_TO }; }
   async function doLogout(go) {
     const body = syncBody();
-    if (body) await api('/api/student', body, 6000);   // whatever happens, log out after (2D: syncNow().finally(signOut))
+    if (body) await api('/api/student', body, 6000);
+    try { if (window.GCW && GCW.flush) await GCW.flush(); } catch (e) {}   // world extras (avatar, karts, races...) to the server too   // whatever happens, log out after (2D: syncNow().finally(signOut))
     try { LOGOUT_LOCAL.forEach(k => localStorage.removeItem(k)); } catch (e) {}
     try { LOGOUT_SESSION.forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     (go || (u => location.replace(u)))(LOGOUT_TO);

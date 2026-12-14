@@ -222,7 +222,14 @@ const steps = [
      data        jsonb NOT NULL DEFAULT '{}',
      at          timestamptz NOT NULL DEFAULT now()
    )`,
-  `CREATE INDEX IF NOT EXISTS english_events_kind_idx ON english_events (kind, at)`
+  `CREATE INDEX IF NOT EXISTS english_events_kind_idx ON english_events (kind, at)`,
+  // 3D world extras (avatar, kart looks, race coins + medals, hall/park day state, tips seen, settings): one row per student.
+  // data = { <localStorage key>: { v: <the stored string or null>, t: <ms when it changed> } }, merged key by key (newer t wins). See api/world.js.
+  `CREATE TABLE IF NOT EXISTS world_state (
+     student_id  int PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+     data        jsonb NOT NULL DEFAULT '{}',
+     updated_at  timestamptz NOT NULL DEFAULT now()
+   )`
 ];
 
 for (const s of steps) await sql.query(s);

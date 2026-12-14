@@ -305,6 +305,7 @@ button { font:inherit; color:inherit; cursor:pointer; border:0; background:none;
 </div>
 
 <script type="module">
+await window.GCW?.ready;   // this student's saved world extras (avatar, karts, races...) come from the server first (bridge.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';

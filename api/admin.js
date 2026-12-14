@@ -1,5 +1,5 @@
 // GET /api/admin?view=summary           -> pilot report as JSON
-// GET /api/admin?view=csv&table=<name>  -> CSV download (students | plays | feedback | progress | starts | drive_students | drive_events | drive_ratings | english_students | english_rounds | english_ratings | english_answers)
+// GET /api/admin?view=csv&table=<name>  -> CSV download (students | plays | feedback | progress | starts | drive_students | drive_events | drive_ratings | english_students | english_rounds | english_ratings | english_answers | world)
 // GET /api/admin?view=drive             -> Drive School report as JSON (test batch DEMO left out)
 // GET /api/admin?view=english[&test=1]  -> English Adda report as JSON (test batch DEMO left out unless test=1)
 // GET /api/admin?view=voice&id=<n>      -> one feedback voice note (audio), for the play buttons
@@ -427,6 +427,29 @@ async function englishReport(sql, test){
            items, rates, rateTexts, chips, unis: [...um.values()].sort((a, b) => b.started - a.started), students, vault: vault[0] };
 }
 
+// 3D world extras (table world_state, saved by public/world/bridge.js through api/world.js): one row per student who opened the world.
+// The values are the pages' own localStorage strings, so they are read here, never trusted to parse.
+async function worldCsv(res, sql){
+  const rows = await sql.query(`SELECT s.name, s.roll AS niat_id, s.pilot AS batch, w.updated_at, w.data, s.id
+                                 FROM world_state w JOIN students s ON s.id = w.student_id ORDER BY s.pilot, s.name`);
+  const val = (d, k) => { try { const x = d[k]; return x && x.v != null ? JSON.parse(x.v) : null; } catch { return null; } };
+  const out = rows.map(r => {
+    const d = r.data || {}, av = val(d, 'gc_avatar_v1'), race = val(d, 'gcd_race_v1') || {}, kart = val(d, 'gcd_kart_v1') || {};
+    const track = val(d, 'gcd_state_v1:' + r.id) || {}, hall = val(d, 'gch_state_v3') || {}, park = val(d, 'gca_state_v1') || {};
+    const best = Object.values(race.best || {}), medal = m => best.filter(b => b && b.medal === m).length;
+    const parkBest = Object.keys(d).filter(k => k.startsWith('gca3_best_')).map(k => k.slice(10) + ' ' + (d[k].v || 0)).join('; ');
+    return { name: r.name, niat_id: r.niat_id, batch: r.batch, last_saved: r.updated_at,
+      avatar_made: av ? 'yes' : 'no', nickname: (av && av.name) || '', races_run: best.length, gold: medal('gold'), silver: medal('silver'), finished_only: medal('slow'),
+      race_coins: race.coins || 0, kart_items_bought: Array.isArray(kart.owned) ? kart.owned.length : 0, track_days_done: Array.isArray(track.done) ? track.done.length : '',
+      hall_day: hall.date || '', hall_played_that_day: Array.isArray(hall.played) ? hall.played.length : '',
+      park_day: park.date || '', park_minutes_that_day: park.mins || 0, park_goal_streak: park.streak || 0, park_bests: parkBest };
+  });
+  const cols = out.length ? Object.keys(out[0]) : ['name'];
+  const body = [cols.join(','), ...out.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="3d-world-extras.csv"');
+  return res.status(200).send('\uFEFF' + body);
+}
 const cell = v => {
   if (v == null) return '';
   let s = v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v);
@@ -455,6 +478,7 @@ export default async function handler(req, res) {
     }
     if (q.get('view') === 'csv') {
       const t = q.get('table');
+      if (t === 'world') return worldCsv(res, sql);
       if (!CSV[t]) return res.status(400).json({ ok: false, error: 'bad table' });
       const rows = await sql.query(CSV[t]);
       const cols = rows.length ? Object.keys(rows[0]) : [];

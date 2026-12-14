@@ -112,6 +112,7 @@ button.li:hover, a.li:hover { background:rgba(255,255,255,.1); }
 <div id="load">MY ROOM</div>
 
 <script type="module">
+await window.GCW?.ready;   // this student's saved world extras (avatar, karts, races...) come from the server first (bridge.js)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildAvatar, loadAvatar, DEFAULT } from './avatar.js';

@@ -73,6 +73,7 @@ canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-
 <div id="load">LEADERBOARD</div>
 
 <script type="module">
+await window.GCW?.ready;   // this student's saved world extras (avatar, karts, races...) come from the server first (bridge.js)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildAvatar, loadAvatar, DEFAULT, HAIRS, SKINS, HAIR_COLS, HOODIES } from './avatar.js';

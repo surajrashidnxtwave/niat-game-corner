@@ -344,6 +344,7 @@ body.manual #toast { top:calc(112px + var(--safe-t)); }
 <div id="err">3D could not start on this device.<br>The real app would show the normal Drive School path here.</div>
 
 <script type="module">
+await window.GCW?.ready;   // this student's saved world extras (avatar, karts, races...) come from the server first (bridge.js)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildAvatar, loadAvatar, DEFAULT as AV_DEFAULT } from './avatar.js';

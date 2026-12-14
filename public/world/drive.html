@@ -325,6 +325,7 @@ body.driving .gonav { opacity:.0; pointer-events:none; }
 <div id="err">3D could not start on this device.<br>The real app would show the normal 2D home here.</div>
 
 <script type="module">
+await window.GCW?.ready;   // this student's saved world extras (avatar, karts, races...) come from the server first (bridge.js)
 import * as THREE from 'three';
 import { buildTurbo } from './turbo3d.js';     // Turbo = his helmet, as in the 2D art (shared with track.html)
 // sign boards are drawn into canvases once, so the web fonts must be in before any 3D text is made

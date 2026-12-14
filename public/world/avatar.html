@@ -82,6 +82,7 @@ input:focus { border-color:var(--lime); }
 </div>
 
 <script type="module">
+await window.GCW?.ready;   // this student's saved world extras (avatar, karts, races...) come from the server first (bridge.js)
 import * as THREE from 'three';
 import { buildAvatar, loadAvatar, saveAvatar, DEFAULT, BODIES, HAIRS, SKINS, HAIR_COLS, HOODIES } from './avatar.js';
 const $ = id => document.getElementById(id);
