@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>CDU student marathon</title>
+<meta name="claude:search" content="A 3D marathon of university students running toward a finish line, where each runner's distance shows how they are doing across AI aptitude, mindset, English and tech. Click any runner to see their four scores out of 100, search by name or ID, and drag to move along the track. Looks like a sunny stadium track seen from above, with distance markers and a finish arch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171c);--ink:light-dark(#151a21,#eef1f5);--mute:light-dark(#5b6573,#a3adbb);--line:light-dark(#e3e7ec,#2a3039);--card:light-dark(#fff,#1b2027);--chip:light-dark(#f2f4f7,#232932);
+--ai:#2f6fec;--mi:#f07a1a;--en:#0f9e8f;--te:#d6127e;--track:#c4532f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;outline:none}
+h1,h2,.big{font-family:"Barlow Condensed",sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:40px;padding:8px 14px;background:var(--chip);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}
+#top{position:fixed;left:16px;top:16px;max-width:min(560px,calc(100vw - 32px));background:var(--card);border-radius:16px;padding:16px 18px;box-shadow:0 8px 30px #0003}
+#top h1{font-size:clamp(26px,4vw,38px)}
+#top p{margin:4px 0 10px;color:var(--mute);font-size:14px}
+.kpis{display:flex;flex-wrap:wrap;gap:6px 18px}
+.kpis div{display:flex;flex-direction:column}
+.kpis b{font:800 26px/1 "Barlow Condensed",sans-serif}
+.kpis span{font-size:12px;color:var(--mute)}
+#panel{position:fixed;right:16px;top:16px;bottom:88px;width:360px;background:var(--card);border-radius:16px;box-shadow:0 8px 30px #0003;display:flex;flex-direction:column;overflow:hidden}
+#panel .body{overflow-y:auto;padding:16px 18px;flex:1}
+#search{position:relative;padding:14px 92px 10px 18px;border-bottom:1px solid var(--line)}
+#search input{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--chip)}
+#hits{position:absolute;left:18px;right:18px;top:60px;background:var(--card);border:1px solid var(--line);border-radius:10px;z-index:3;max-height:300px;overflow-y:auto;display:none}
+#hits button{display:flex;justify-content:space-between;width:100%;background:none;border-radius:0;text-align:left;gap:8px}
+#hits button:hover,#hits button:focus{background:var(--chip)}
+.row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);width:100%;background:none;border-radius:0;text-align:left;min-height:44px}
+.row .rk{font:800 20px "Barlow Condensed";width:30px;color:var(--mute)}
+.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .km{font:800 20px "Barlow Condensed"}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.bar{margin:14px 0 4px}
+.bar .lbl{display:flex;justify-content:space-between;align-items:baseline;font-weight:700}
+.bar .lbl b{font:800 30px/1 "Barlow Condensed"}
+.bar .lbl small{font-weight:400;color:var(--mute);font-size:13px}
+.track{height:12px;border-radius:6px;background:var(--chip);overflow:hidden;margin-top:4px}
+.track i{display:block;height:100%;border-radius:6px}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0}
+.hero{display:flex;align-items:center;gap:14px}
+.hero .km{font:800 54px/0.9 "Barlow Condensed"}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--mute);margin-right:4px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-size:14px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+details p{margin:6px 0}
+#ctrl{position:fixed;left:16px;right:392px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#ctrl .grp{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:12px;box-shadow:0 4px 16px #0002}
+#ctrl .grp button{background:none}
+#ctrl .grp button.on{background:var(--ink);color:var(--bg)}
+.hint{background:var(--card);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--mute);box-shadow:0 4px 16px #0002}
+@media(hover:none){.hint{display:none}}
+.x{position:absolute;top:10px;right:10px;min-height:36px;padding:6px 10px;font-size:13px}
+#top{padding-right:80px}
+.show{position:fixed;z-index:4;box-shadow:0 4px 16px #0003;background:var(--card);display:none}
+#showTop{left:16px;top:16px}#showPanel{right:16px;top:16px}
+body.noTop #top,body.noPanel #panel{display:none}
+body.noTop #showTop,body.noPanel #showPanel{display:block}
+body.noPanel #ctrl{right:16px}
+#fm button{display:flex;align-items:center;gap:6px;opacity:.55}
+#fm button.on{opacity:1}
+#fm small{font-weight:400;font-size:12px;color:inherit;opacity:.8}
+.turn button{min-width:44px;font-size:18px;padding:6px 10px;touch-action:none}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.nt{position:absolute;transform:translate(-50%,-100%);background:var(--card);color:var(--ink);font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 8px #0003}
+.nt.me{background:var(--ink);color:var(--bg);font-size:14px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:8px}
+.leg span{display:flex;align-items:center;gap:6px}
+@media(max-width:820px){
+ #top{right:16px;padding:12px 14px}#top p{display:none}.kpis b{font-size:22px}
+ #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:44vh;border-radius:16px 16px 0 0}
+ #ctrl{right:16px;bottom:calc(44vh + 10px)}
+}
+@media(max-height:700px){#top p{display:none}#top{padding:12px 14px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="tags"></div>
+<div id="load">Loading the race…</div>
+<button class="show" id="showTop">Show info</button><button class="show" id="showPanel">Show leaderboard</button>
+<header id="top">
+  <button class="x" id="hideTop" aria-label="Hide info card">Hide</button>
+  <h1>CDU Batch 1 on the road to placement-ready</h1>
+  <p>Every runner is one CDU Batch 1 student. How far they have run is their average score across the profiles you choose below. Click a runner to see their profile.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="leg">
+    <span><i class="dot" style="background:var(--ai)"></i>Best at AI aptitude</span>
+    <span><i class="dot" style="background:var(--mi)"></i>Mindset</span>
+    <span><i class="dot" style="background:var(--en)"></i>English</span>
+    <span><i class="dot" style="background:var(--te)"></i>Tech</span>
+    <span><i class="dot" style="background:#9aa3ad"></i>Not started</span>
+  </div>
+</header>
+<aside id="panel">
+  <div id="search"><button class="x" id="hidePanel" aria-label="Hide leaderboard card" style="top:16px;right:14px">Hide</button><input id="q" type="search" placeholder="Find a student by name or NIAT ID" autocomplete="off" aria-label="Find a student"><div id="hits"></div></div>
+  <div class="body" id="pb"></div>
+</aside>
+<nav id="ctrl">
+  <div class="grp" id="fm" aria-label="Profiles that count toward distance"><button data-k="ai" class="on"><i class="dot" style="background:var(--ai)"></i>AI aptitude <small>Brain Gym</small></button><button data-k="mi" class="on"><i class="dot" style="background:var(--mi)"></i>Mindset <small>Drive School</small></button><button data-k="en" class="on"><i class="dot" style="background:var(--en)"></i>English <small>English Adda</small></button><button data-k="te"><i class="dot" style="background:var(--te)"></i>Tech <small>TopIn</small></button></div>
+  <div class="grp"><button id="replay">Replay race</button><button id="lead">Go to leaders</button><button id="start">Start line</button></div>
+  <div class="grp turn" aria-label="Turn the camera"><button data-t="-1,0" aria-label="Turn left">⟲</button><button data-t="1,0" aria-label="Turn right">⟳</button><button data-t="0,-1" aria-label="Look down more">▲</button><button data-t="0,1" aria-label="Look flatter">▼</button></div>
+  <span class="hint">Drag to move · Shift+drag or right-drag to turn · scroll to zoom · arrows move, Q/E turn</span>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL = { ai:'#2f6fec', mi:'#f07a1a', en:'#0f9e8f', te:'#d6127e' };
+const LBL = { ai:'AI aptitude', mi:'Mindset', en:'English', te:'Tech' };
+const SRC = { ai:'Brain Gym', mi:'Drive School', en:'English Adda', te:'TopIn assessments' };
+const LEN = 4;          // scene units per point of distance
+const W = 44;           // road width
+let S = [], on = new Set(['ai','mi','en']), batch = 0, sel = null, t0 = performance.now(), RUN = 5000;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce) RUN = 1;
+
+const dist = s => {
+  let t = 0; for (const k of on) t += s[k] || 0;
+  return t / on.size;
+};
+const best = s => { let k = null, m = -1; for (const a of ['ai','mi','en','te']) if (on.has(a) && s[a] != null && s[a] > m) { m = s[a]; k = a; } return k; };
+const hash = str => { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+
+// ---------- scene ----------
+const stage = $('#stage');
+const R = new THREE.WebGLRenderer({ antialias:true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true;
+stage.appendChild(R.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#a9d8f5');
+scene.fog = new THREE.Fog('#a9d8f5', 220, 620);
+const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 1500);
+const ctl = new THREE.OrbitControls(cam, R.domElement);
+ctl.enableDamping = true; ctl.maxPolarAngle = 1.45; ctl.minDistance = 8; ctl.maxDistance = 520;
+// drag = move along the ground, right-drag = turn, wheel/pinch = zoom
+ctl.screenSpacePanning = false; ctl.panSpeed = 1.4;
+ctl.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+ctl.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+// keep the view over the track: shift camera and target together
+const clampView = () => {
+  const t = ctl.target, dx = Math.max(-70, Math.min(70, t.x)) - t.x, dz = Math.max(-100*LEN - 60, Math.min(70, t.z)) - t.z;
+  if (dx || dz) { t.x += dx; t.z += dz; cam.position.x += dx; cam.position.z += dz; }
+  t.y = Math.max(0, Math.min(10, t.y));
+};
+// arrow keys / WASD move along the track
+const keys = new Set();
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','q','e','r','f'].includes(k)) { keys.add(k); e.preventDefault(); } });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+let spin = [0, 0];
+const turn = (da, dp) => {
+  const off = new THREE.Vector3().subVectors(cam.position, ctl.target), sp = new THREE.Spherical().setFromVector3(off);
+  sp.theta += da; sp.phi = Math.max(0.15, Math.min(ctl.maxPolarAngle, sp.phi + dp));
+  off.setFromSpherical(sp); cam.position.copy(ctl.target).add(off); fly = null;
+};
+const keyMove = () => {
+  let da = spin[0] * 0.03, dp = spin[1] * 0.02;
+  if (keys.has('q')) da -= 0.03; if (keys.has('e')) da += 0.03; if (keys.has('r')) dp -= 0.02; if (keys.has('f')) dp += 0.02;
+  if (da || dp) turn(da, dp);
+  if (!keys.size) return;
+  const f = new THREE.Vector3().subVectors(ctl.target, cam.position); f.y = 0; f.normalize();
+  const r = new THREE.Vector3(-f.z, 0, f.x), v = new THREE.Vector3(), sp = 1.6;
+  if (keys.has('arrowup') || keys.has('w')) v.add(f); if (keys.has('arrowdown') || keys.has('s')) v.sub(f);
+  if (keys.has('arrowright') || keys.has('d')) v.add(r); if (keys.has('arrowleft') || keys.has('a')) v.sub(r);
+  v.multiplyScalar(sp); ctl.target.add(v); cam.position.add(v); fly = null;
+};
+scene.add(new THREE.HemisphereLight('#ffffff', '#5f8a3a', 0.75));
+const sun = new THREE.DirectionalLight('#fff4e0', 0.9);
+sun.position.set(-80, 140, 60); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-260, right:260, top:260, bottom:-260, far:500 });
+scene.add(sun, sun.target);
+
+const mat = c => new THREE.MeshLambertMaterial({ color:c });
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mat('#78b04a'));
+grass.rotation.x = -Math.PI/2; grass.position.z = -200; grass.receiveShadow = true; scene.add(grass);
+const roadLen = 100*LEN + 120;
+const road = new THREE.Mesh(new THREE.PlaneGeometry(W, roadLen), mat('#c4532f'));
+road.rotation.x = -Math.PI/2; road.position.set(0, 0.02, -roadLen/2 + 60); road.receiveShadow = true; scene.add(road);
+for (const x of [-W/2, W/2]) {
+  const l = new THREE.Mesh(new THREE.PlaneGeometry(0.5, roadLen), mat('#ffffff'));
+  l.rotation.x = -Math.PI/2; l.position.set(x, 0.04, road.position.z); scene.add(l);
+}
+
+const texText = (txt, opt = {}) => {
+  const c = document.createElement('canvas'); const g = c.getContext('2d');
+  const fs = opt.size || 96; g.font = `800 ${fs}px "Barlow Condensed", sans-serif`;
+  const w = Math.ceil(g.measureText(txt).width) + fs; c.width = w; c.height = fs * 1.4;
+  g.fillStyle = opt.bg || '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.font = `800 ${fs}px "Barlow Condensed", sans-serif`; g.fillStyle = opt.ink || '#151a21';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w/2, c.height/2 + 4);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return { t, ar: c.width / c.height };
+};
+const sign = (txt, h, opt) => { const { t, ar } = texText(txt, opt); const m = new THREE.Mesh(new THREE.PlaneGeometry(h*ar, h), new THREE.MeshBasicMaterial({ map:t })); return m; };
+const arch = (z, txt, col) => {
+  const g = new THREE.Group();
+  for (const x of [-W/2-2, W/2+2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(2, 16, 2), mat(col)); p.position.set(x, 8, 0); p.castShadow = true; g.add(p); }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(W+8, 5, 2), mat(col)); top.position.y = 17; g.add(top);
+  const s = sign(txt, 4, { bg:col, ink:'#fff' }); s.position.set(0, 17, 1.05); g.add(s);
+  const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = -1.05; g.add(s2);
+  g.position.z = z; scene.add(g);
+};
+arch(0, 'START', '#151a21');
+arch(-100*LEN, 'PLACEMENT-READY', '#d6127e');
+// finish tape + distance markers
+const tape = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.2), mat('#ffffff')); tape.rotation.x = -Math.PI/2; tape.position.set(0, 0.05, -100*LEN); scene.add(tape);
+for (let d = 10; d < 100; d += 10) {
+  const z = -d*LEN;
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.4), mat('#ffffff')); line.rotation.x = -Math.PI/2; line.position.set(0, 0.05, z); scene.add(line);
+  for (const x of [-W/2-5, W/2+5]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 6), mat('#e8ecef')); post.position.set(x, 3, z); scene.add(post);
+    const s = sign(String(d), 3.4, { bg: d % 50 ? '#ffffff' : '#ffd23f' }); s.position.set(x, 7, z + 0.3); scene.add(s);
+  }
+}
+// trees + crowd stands for atmosphere
+const treeG = new THREE.ConeGeometry(3, 9, 7), trunkG = new THREE.CylinderGeometry(0.6, 0.8, 3);
+for (let i = 0; i < 120; i++) {
+  const side = i % 2 ? 1 : -1, z = 40 - i * 4.4 + hash('t'+i) * 3, x = side * (W/2 + 16 + hash('x'+i) * 60);
+  const tr = new THREE.Mesh(treeG, mat(i % 3 ? '#3f7d34' : '#2f6a2b')); tr.position.set(x, 6.5, z); tr.castShadow = true; scene.add(tr);
+  const tk = new THREE.Mesh(trunkG, mat('#7a5233')); tk.position.set(x, 1.5, z); scene.add(tk);
+}
+
+// ---------- runners ----------
+const bodyG = new THREE.CylinderGeometry(0.42, 0.5, 1.5, 10); bodyG.translate(0, 1.75, 0);
+const legG = new THREE.BoxGeometry(0.75, 1.0, 0.45); legG.translate(0, 0.5, 0);
+const headG = new THREE.SphereGeometry(0.42, 12, 10); headG.translate(0, 2.95, 0);
+let bodies, legs, heads, ring;
+const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), up = new THREE.Vector3(0,1,0);
+const grey = new THREE.Color('#9aa3ad');
+
+function layout() {
+  // each student: lane x from id, target z from distance; non-starters crowd behind the start line
+  let k = 0;
+  const idle = S.filter(s => dist(s) === 0).sort((a,b)=>a.id<b.id?-1:1);
+  const pos = new Map(); idle.forEach((s, i) => pos.set(s, i));
+  for (const s of S) {
+    s.d = dist(s);
+    s.tx = (hash(s.id) - 0.5) * (W - 3);
+    if (s.d === 0) { const i = pos.get(s); const per = 40; s.tx = ((i % per) - per/2 + 0.5) * (W - 2) / per; s.tz = 4 + Math.floor(i / per) * 1.7; }
+    else s.tz = -s.d * LEN;
+    s.col = s.d === 0 ? grey : new THREE.Color(COL[best(s)] || '#9aa3ad');
+    s.vis = batch === 0 || s.b === batch;
+  }
+  const ranked = S.filter(s => s.d > 0).sort((a,b)=>b.d-a.d || (a.id<b.id?-1:1));
+  ranked.forEach((s, i) => s.rank = i + 1);
+  S.filter(s => s.d === 0).forEach(s => s.rank = null);
+  S.forEach((s, i) => { bodies.setColorAt(i, s.col); });
+  bodies.instanceColor.needsUpdate = true;
+}
+
+function place(now) {
+  const t = Math.min(1, (now - t0) / RUN), e = 1 - Math.pow(1 - t, 3);
+  for (let i = 0; i < S.length; i++) {
+    const s = S[i];
+    const z = s.d === 0 ? s.tz : 8 + (s.tz - 8) * e;
+    const ph = hash(s.id + 'p') * 6.28, sp = t < 1 ? 14 : 5;
+    const bob = s.d === 0 ? 0 : Math.abs(Math.sin(now / 1000 * sp + ph)) * (t < 1 ? 0.35 : 0.12);
+    const sc = s.vis ? 1 : 0;
+    tmpS.set(sc, sc, sc);
+    tmpQ.setFromAxisAngle(up, s.d === 0 ? 0 : Math.PI);
+    tmpP.set(s.tx, bob, z); s.x = s.tx; s.z = z;
+    tmpM.compose(tmpP, tmpQ, tmpS);
+    bodies.setMatrixAt(i, tmpM); heads.setMatrixAt(i, tmpM);
+    // legs stretch a little while running
+    tmpS.set(sc, sc * (1 - bob * 0.6), sc);
+    tmpM.compose(tmpP, tmpQ, tmpS); legs.setMatrixAt(i, tmpM);
+  }
+  bodies.instanceMatrix.needsUpdate = legs.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+  if (sel && ring) { ring.visible = sel.vis; ring.position.set(sel.x, 4.4 + Math.sin(now/300)*0.3, sel.z); ring.rotation.y = now / 600; }
+}
+
+// ---------- labels ----------
+const tags = $('#tags');
+function labels() {
+  const list = S.filter(s => s.vis && s.rank && s.rank <= 5);
+  if (sel && !list.includes(sel)) list.push(sel);
+  const w = R.domElement.clientWidth, h = R.domElement.clientHeight;
+  tags.innerHTML = list.map(s => {
+    const v = new THREE.Vector3(s.x, 4.2, s.z).project(cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return '';
+    return `<div class="nt${s === sel ? ' me' : ''}" style="left:${(v.x+1)/2*w}px;top:${(1-v.y)/2*h}px">${s.rank ? '#' + s.rank + ' ' : ''}${esc(s.n.split(' ')[0])}</div>`;
+  }).join('');
+}
+
+// ---------- camera moves ----------
+let fly = null;
+function goTo(target, eye) {
+  fly = { a0: ctl.target.clone(), e0: cam.position.clone(), a1: target, e1: eye, t: performance.now() };
+}
+const focus = s => goTo(new THREE.Vector3(s.x, 2, s.z), new THREE.Vector3(s.x + 10, 12, s.z + 22));
+const leaders = () => { const l = S.filter(s => s.vis && s.rank).sort((a,b)=>a.rank-b.rank)[0]; if (l) goTo(new THREE.Vector3(0, 0, l.tz + 20), new THREE.Vector3(30, 45, l.tz + 90)); };
+const startLine = () => goTo(new THREE.Vector3(0, 0, -40), new THREE.Vector3(-30, 40, 70));
+
+// ---------- panel ----------
+const pb = $('#pb');
+const bar = (k, s, note) => {
+  const v = s[k];
+  return `<div class="bar"><div class="lbl"><span><span style="color:${COL[k]}">●</span> ${LBL[k]} <small>from ${SRC[k]}</small></span><b>${v == null ? '–' : v}<small>/100</small></b></div>
+  <div class="track"><i style="width:${v||0}%;background:${COL[k]}"></i></div><p class="note">${note}</p></div>`;
+};
+const LV = { voc:'Words', gra:'Grammar', lis:'Listening', rea:'Reading', wri:'Writing' };
+function card(s) {
+  const ai = s.ai == null ? 'Has not played Brain Gym yet.' :
+    `${s.bgn} rounds over ${s.bgd} day${s.bgd>1?'s':''}. Most played: ${s.bgg.map(g => esc(g[0]) + ' (' + g[2] + '%)').join(', ')}.`;
+  const mi = s.mi == null ? 'Has not started Drive School yet.' :
+    [s.gm != null ? `Growth mindset ${s.gm}` : '', s.gr != null ? `stick-with-it ${s.gr}` : '', s.kn != null ? `lesson answers right ${s.kn}%` : '', `${s.dvd} lesson${s.dvd===1?'':'s'} done`].filter(Boolean).join(' · ') + '.';
+  const en = s.en == null ? 'Has not done the level check or a game yet.' :
+    (s.lv ? 'Levels (1–8): ' + Object.keys(LV).map(k => `${LV[k]} ${s.lv[k] ?? '–'}`).join(', ') + '. ' : '') + (s.ena != null ? `${s.ena}% right in ${s.enr} game round${s.enr>1?'s':''}. ` : '') + `${s.enm} active minutes.`;
+  const te = s.b === 2 ? 'First-year batch: no TopIn assessments yet.' : s.te == null ? 'No TopIn tech scores found.' :
+    `Backend Development ${s.be ?? '–'}%, Algorithms ${s.daa ?? '–'}% (Sem 3 TopIn, Jun–Sep 2026).`;
+  const prof = ['ai','mi','en','te'].filter(k => s[k] != null).length;
+  pb.innerHTML = `<button id="back">← Leaderboard</button>
+  <div class="hero" style="margin-top:14px"><div class="km">${s.d.toFixed(0)}</div><div><h2 style="font-size:26px">${esc(s.n)}</h2>
+  <div class="note">${esc(s.id)} · CDU Batch 1${s.rank ? ' · #' + s.rank + ' of ' + S.filter(x => x.rank).length : ' · not started'}</div></div></div>
+  <p class="note">Distance ${s.d.toFixed(0)} of 100 · ${prof} of 4 profiles have data</p>
+  ${bar('ai', s, ai)}${bar('mi', s, mi)}${bar('en', s, en)}${bar('te', s, te)}`;
+  $('#back').onclick = () => { sel = null; ring.visible = false; board(); };
+}
+function board() {
+  const vis = S.filter(s => s.vis), run = vis.filter(s => s.rank).sort((a,b)=>a.rank-b.rank);
+  const avg = k => { const v = vis.filter(s => s[k] != null); return v.length ? Math.round(v.reduce((a,s)=>a+s[k],0)/v.length) : null; };
+  const n = k => vis.filter(s => s[k] != null).length;
+  pb.innerHTML = `<h2 style="font-size:24px">Front of the race</h2>
+  ${run.slice(0, 15).map(s => `<button class="row" data-id="${esc(s.id)}"><span class="rk">${s.rank}</span><i class="dot" style="background:${COL[best(s)]}"></i><span class="nm">${esc(s.n)}</span><span class="km">${s.d.toFixed(0)}</span></button>`).join('')}
+  <h2 style="font-size:24px;margin-top:20px">Batch 1 average, out of 100</h2>
+  ${['ai','mi','en','te'].map(k => `<div class="bar"><div class="lbl"><span><span style="color:${COL[k]}">●</span> ${LBL[k]}</span><b>${avg(k) ?? '–'}</b></div><div class="track"><i style="width:${avg(k)||0}%;background:${COL[k]}"></i></div><p class="note">${n(k)} of ${vis.length} students have a score</p></div>`).join('')}
+  <details><summary>How the scores work</summary>
+  <p><b>Every score is out of 100</b> and mixes how well the student does (70%) with how regularly they show up (30%, full marks at 7 active days).</p>
+  <p><b>AI aptitude (Brain Gym):</b> for each game, where the student's average result sits among all CDU players of that game (a percentile, so hard and easy games count fairly). AI-use games (You or AI?, Trust or Check, Code Review, Hint Ladder, Right Tool) count double.</p>
+  <p><b>Mindset (Drive School):</b> Day 0 growth-mindset and stick-with-it answers, plus how often the student picks the right move first time in lessons, plus lessons done.</p>
+  <p><b>English (English Adda):</b> the level check (five skills, levels 1–8) and accuracy in the English games, plus active days.</p>
+  <p><b>Tech (Metabase):</b> average TopIn score in Backend Development and Design and Analysis of Algorithms (Sem 3, Jun–Sep 2026). Batch 2 (first years) has no TopIn tests yet, so this page shows Batch 1 only.</p>
+  <p><b>Distance</b> is the average of the profiles switched on in the bottom bar (AI aptitude, mindset and English to start), with a missing profile counting as 0. Pick only one, such as Brain Gym, to race students on that alone; add Tech to include TopIn scores.</p>
+  <p>Data: Game Corner live database and Metabase, updated ${esc(STAMP)}. CDU started using Game Corner in early December 2026, for about 10 days, so most students have only one or two profiles so far. Game Corner scores are live; tech scores are copied from Metabase from time to time.</p></details>`;
+  pb.querySelectorAll('.row').forEach(b => b.onclick = () => pick(S.find(s => s.id === b.dataset.id)));
+}
+function pick(s) {
+  if (!s) return;
+  sel = s; ring.visible = true; card(s); focus(s); document.body.classList.remove('noPanel');
+}
+
+// ---------- search ----------
+const q = $('#q'), hits = $('#hits');
+q.oninput = () => {
+  const v = q.value.trim().toLowerCase();
+  if (v.length < 2) { hits.style.display = 'none'; return; }
+  const m = S.filter(s => s.n.toLowerCase().includes(v) || s.id.toLowerCase().includes(v)).slice(0, 8);
+  hits.innerHTML = m.length ? m.map(s => `<button data-id="${esc(s.id)}"><span>${esc(s.n)}</span><span class="note">${esc(s.id)}</span></button>`).join('') : '<p class="note" style="padding:8px 12px">No student found</p>';
+  hits.style.display = 'block';
+  hits.querySelectorAll('button').forEach(b => b.onclick = () => { hits.style.display = 'none'; q.value = ''; pick(S.find(s => s.id === b.dataset.id)); });
+};
+q.onkeydown = e => { if (e.key === 'Enter') hits.querySelector('button')?.click(); if (e.key === 'Escape') hits.style.display = 'none'; };
+
+// ---------- controls ----------
+const setBtn = (g, k, v) => document.querySelectorAll(g + ' button').forEach(b => b.classList.toggle('on', +b.dataset[k] === v));
+$('#fm').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
+  if (on.has(k)) { if (on.size === 1) return; on.delete(k); } else on.add(k);
+  b.classList.toggle('on', on.has(k)); b.setAttribute('aria-pressed', on.has(k));
+  refresh(); t0 = performance.now();
+};
+document.querySelectorAll('#fm button').forEach(b => b.setAttribute('aria-pressed', on.has(b.dataset.k)));
+document.querySelectorAll('.turn button').forEach(b => {
+  const go = e => { e.preventDefault(); spin = b.dataset.t.split(',').map(Number); b.setPointerCapture?.(e.pointerId); };
+  const stop = () => spin = [0, 0];
+  b.addEventListener('pointerdown', go); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
+  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const [a, p] = b.dataset.t.split(',').map(Number); turn(a * 0.25, p * 0.15); } });
+});
+const hide = (c, v) => document.body.classList.toggle(c, v);
+$('#hideTop').onclick = () => hide('noTop', true); $('#showTop').onclick = () => hide('noTop', false);
+$('#hidePanel').onclick = () => hide('noPanel', true); $('#showPanel').onclick = () => hide('noPanel', false);
+$('#replay').onclick = () => { t0 = performance.now(); startLine(); setTimeout(leaders, reduce ? 0 : 1800); };
+$('#lead').onclick = leaders;
+$('#start').onclick = startLine;
+function refresh() { layout(); kpis(); sel ? card(sel) : board(); }
+function kpis() {
+  const vis = S.filter(s => s.vis), go = vis.filter(s => s.d > 0);
+  const k = [[vis.length.toLocaleString('en-IN'), 'students'], [go.length.toLocaleString('en-IN'), 'on the road'],
+    [go.length ? Math.round(go.reduce((a,s)=>a+s.d,0)/go.length) : 0, 'average distance of runners'],
+    [vis.filter(s => [...on].every(k => s[k] != null)).length, on.size === 1 ? 'have this profile' : `have all ${on.size} chosen profiles`]];
+  $('#kpis').innerHTML = k.map(([b, t]) => `<div><b>${b}</b><span>${t}</span></div>`).join('');
+}
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let down = null;
+R.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+R.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const r = R.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mouse, cam);
+  const h = ray.intersectObjects([bodies, heads, legs])[0];
+  if (h && h.instanceId != null && S[h.instanceId].vis) pick(S[h.instanceId]);
+});
+
+// ---------- loop ----------
+function size() { const w = stage.clientWidth, h = stage.clientHeight; R.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+new ResizeObserver(size).observe(stage);
+function frame(now) {
+  if (fly) {
+    const t = Math.min(1, (now - fly.t) / 1400), e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+    ctl.target.lerpVectors(fly.a0, fly.a1, e); cam.position.lerpVectors(fly.e0, fly.e1, e);
+    if (t === 1) fly = null;
+  }
+  keyMove(); clampView(); ctl.update(); place(now); R.render(scene, cam); labels();
+  requestAnimationFrame(frame);
+}
+
+// access: the share link carries #k=<token>; the admin dashboard passes its key in this tab's sessionStorage
+const K = new URLSearchParams(location.hash.slice(1)).get('k');
+let AK = ''; try { AK = sessionStorage.getItem('bg_admin') || ''; } catch (e) {}
+const hdr = K ? { 'x-marathon-key': K } : AK ? { 'x-admin-key': AK } : null;
+let STAMP = '';
+(hdr ? fetch('/api/marathon', { headers: hdr }) : Promise.reject(new Error('no-key'))).then(r => {
+  if (r.status === 401) throw new Error('no-key');
+  if (!r.ok) throw new Error('The server said ' + r.status);
+  return r.json();
+}).then(body => {
+  const data = body.students;
+  STAMP = new Date(body.at).toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit' });
+  S = data;
+  const N = S.length;
+  bodies = new THREE.InstancedMesh(bodyG, new THREE.MeshLambertMaterial(), N);
+  legs = new THREE.InstancedMesh(legG, mat('#1d2430'), N);
+  heads = new THREE.InstancedMesh(headG, mat('#b07a52'), N);
+  for (const m of [bodies, legs, heads]) { m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+  bodies.setColorAt(0, grey);
+  ring = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.6, 4), mat('#ffd23f')); ring.geometry.rotateX(Math.PI); ring.visible = false; scene.add(ring);
+  cam.position.set(-30, 40, 70); ctl.target.set(0, 0, -40);
+  size(); refresh();
+  $('#load').remove();
+  t0 = performance.now();
+  requestAnimationFrame(frame);
+  setTimeout(leaders, reduce ? 0 : 2200);
+}).catch(e => { $('#load').textContent = e.message === 'no-key' ? 'This link is not valid. Ask the Game Corner team for a new one.' : 'Could not load the data: ' + e.message + '. Try again in a minute.'; });
+}
+</script>
+</body>
+</html>

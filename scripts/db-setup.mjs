@@ -229,6 +229,16 @@ const steps = [
      student_id  int PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
      data        jsonb NOT NULL DEFAULT '{}',
      updated_at  timestamptz NOT NULL DEFAULT now()
+   )`,
+  // TopIn tech scores per student (0-100, average across tests), copied from Metabase by scripts/tech-scores.mjs.
+  // Read by /api/marathon for the Tech profile. backend = Backend Development, algo = Design and Analysis of Algorithms.
+  `CREATE TABLE IF NOT EXISTS tech_scores (
+     student_id  int PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+     backend     smallint CHECK (backend BETWEEN 0 AND 100),
+     algo        smallint CHECK (algo BETWEEN 0 AND 100),
+     backend_n   smallint NOT NULL DEFAULT 0,
+     algo_n      smallint NOT NULL DEFAULT 0,
+     updated_at  timestamptz NOT NULL DEFAULT now()
    )`
 ];
 

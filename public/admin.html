@@ -276,6 +276,11 @@ pre{white-space:pre-wrap;margin:6px 0 0;font:12px ui-monospace,Menlo,Consolas,mo
     <!-- SUMMARY: both products on one page, for a quick weekly check -->
     <section data-panel="sum">
       <div class="card brief"><h2 id="sum-title">This week at a glance</h2><p id="sum-line"></p></div>
+      <div class="card">
+        <div class="head"><div><h2>🏃 Student marathon: CDU Batch 1</h2><p class="sub">A 3D race: each student runs as far as their AI aptitude, mindset, English and tech scores take them. Click a runner for their four scores out of 100.</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="mar-open">Open marathon ↗</button><button class="btn" id="mar-copy">🔗 Copy marathon link</button></div></div>
+        <p class="sub">The marathon link opens only the marathon, not this dashboard, for anyone you send it to. It shows student names and NIAT IDs, so share it only with people who should see them.</p>
+      </div>
       <div class="grid2">
         <div class="card prod"><div class="head"><h2>🏋️ Brain Gym<small>Daily brain workouts, 15 minutes a day</small></h2><button class="btn" data-goto="overview">Open Brain Gym →</button></div><div class="mgrid" id="sum-bg"></div></div>
         <div class="card prod"><div class="head"><h2>🚗 Drive School<small>Daily mindset lessons, about 10 minutes each</small></h2><button class="btn" data-goto="dv-overview">Open Drive School →</button></div><div class="mgrid" id="sum-dv"></div></div>
@@ -1627,6 +1632,20 @@ $('share').onclick = async () => {
   const link = location.origin + location.pathname + '#k=' + encodeURIComponent(KEY);
   try { await navigator.clipboard.writeText(link); toast('Link copied. It opens the report without typing the key, so share it only with people who should see student data.'); }
   catch (e) { prompt('Copy this link:', link); }
+};
+
+/* student marathon: a separate secret link (/marathon.html#k=<token>) that opens only the marathon */
+async function marathonLink(){
+  const r = await fetch('/api/marathon?only=token', { headers:{ 'x-admin-key': KEY } }).catch(() => null);
+  const b = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!b || !b.token) { toast('Could not get the marathon link. Try again.'); return null; }
+  return location.origin + '/marathon.html#k=' + encodeURIComponent(b.token);
+}
+$('mar-open').onclick = async () => { const w = window.open('about:blank', '_blank'); const l = await marathonLink(); if (l && w) { w.opener = null; w.location = l; } else if (w) w.close(); };
+$('mar-copy').onclick = async () => {
+  const l = await marathonLink(); if (!l) return;
+  try { await navigator.clipboard.writeText(l); toast('Marathon link copied. Anyone with it can see the marathon (names and scores), not the dashboard.'); }
+  catch (e) { prompt('Copy this link:', l); }
 };
 
 function lock(msg){
